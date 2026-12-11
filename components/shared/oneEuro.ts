@@ -4,8 +4,10 @@
  *
  * One Euro filter (Casiez et al. 2012) over landmark arrays: an adaptive
  * low-pass that smooths heavily when a point is still and opens up (less
- * lag) when it moves fast. Used for face landmarks (Face Puppet); hands keep
- * the slider-driven lerp in smoothing.ts.
+ * lag) when it moves fast. Used for face landmarks (Face Puppet) and, since
+ * 2026-12-11, for hand landmarks too (one bank per side, owned by useTracker).
+ * The old per-frame lerp in smoothing.ts lagged the hands by about a frame at
+ * the default slider and about six frames at MAX, whether they moved or not.
  */
 import { Landmark } from './trackerTypes';
 
@@ -18,6 +20,19 @@ export interface OneEuroParams {
 }
 
 export const FACE_ONE_EURO_DEFAULTS: OneEuroParams = { minCutoff: 0.5, beta: 40, dCutoff: 1 };
+
+/** Hands: same shape as the face. minCutoff comes from the hand Smoothing slider (handSmoothingToMinCutoff). */
+export const HAND_ONE_EURO_DEFAULTS: OneEuroParams = { minCutoff: 1, beta: 40, dCutoff: 1 };
+
+/**
+ * Hand Smoothing slider (the same 0..1 amount SmoothingControl shows) to minCutoff, log scale:
+ * 0 -> 5 Hz (light), 0.4 (BAL) -> ~0.8 Hz, 0.95 (MAX) -> ~0.06 Hz. The slider now sets how still a resting hand
+ * stays; fast moves open the filter up (beta), so heavy smoothing no longer means a laggy swipe.
+ */
+export function handSmoothingToMinCutoff(amount01: number): number {
+  const a = Math.max(0, Math.min(1, amount01));
+  return 5 * Math.pow(0.01, a);
+}
 
 /** Face Smoothing slider (0..1) to minCutoff: 0 -> 5 Hz (light), 1 -> 0.05 Hz (heavy), log scale. */
 export function faceSmoothingToMinCutoff(amount01: number): number {

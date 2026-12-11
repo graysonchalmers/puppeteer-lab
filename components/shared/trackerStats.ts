@@ -26,10 +26,12 @@ export interface TrackerStats {
   /** Hands and face found in the latest tick. */
   hands: number;
   face: boolean;
+  /** The hand model's numHands (1 or 2). */
+  maxHands: number;
 }
 
 export function createTrackerStats(): TrackerStats {
-  return { trackFps: 0, cameraFps: 0, handFps: 0, delegate: null, handMs: 0, faceMs: 0, tickMs: 0, alternating: false, hands: 0, face: false };
+  return { trackFps: 0, cameraFps: 0, handFps: 0, delegate: null, handMs: 0, faceMs: 0, tickMs: 0, alternating: false, hands: 0, face: false, maxHands: 2 };
 }
 
 /** Exponential moving average; the first sample (prev 0) is taken as is. */

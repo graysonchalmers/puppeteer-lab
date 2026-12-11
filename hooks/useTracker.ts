@@ -28,8 +28,14 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import { MEDIAPIPE_WASM_PATH, HAND_MODEL_PATH, FACE_MODEL_PATH } from './mediapipeAssets';
 import { buildFrame } from '../components/shared/buildFrame';
-import { smoothingToLerp } from '../components/shared/smoothing';
-import { createOneEuroBank, faceSmoothingToMinCutoff, FACE_ONE_EURO_DEFAULTS } from '../components/shared/oneEuro';
+import { smoothingToLerp, lerpToSmoothing } from '../components/shared/smoothing';
+import {
+  createOneEuroBank,
+  faceSmoothingToMinCutoff,
+  handSmoothingToMinCutoff,
+  FACE_ONE_EURO_DEFAULTS,
+  HAND_ONE_EURO_DEFAULTS,
+} from '../components/shared/oneEuro';
 import { LIPS_OUTER, LIPS_INNER } from '../components/face/faceTopology';
 import { nextAlternating } from '../components/shared/facePolicy';
 import { TrackedFrame } from '../components/shared/trackerTypes';
@@ -70,6 +76,12 @@ export interface UseTrackerOptions {
   enabled?: boolean;
   /** Ask for the microphone together with the camera on the first request. Default false. */
   audio?: boolean;
+  /**
+   * Most hands to track, 1 or 2 (default 2). With 2, MediaPipe keeps running its palm detector every frame while it
+   * sees fewer than 2 hands, so a one-hand demo pays for a search it never needs. `?hands=1` in the URL forces 1
+   * for testing.
+   */
+  maxHands?: 1 | 2;
 }
 
 /** How long a muted camera track may stay muted before it counts as lost (backgrounding mutes briefly, then unmutes). */
@@ -78,11 +90,27 @@ const MUTE_GRACE_MS = 2500;
  * only about a third of 4 Hz speech motion; this passes about two thirds (sim, teardown 2026-10-04). */
 const LIP_FILTER = { points: [...LIPS_OUTER, ...LIPS_INNER], minCutoffScale: 6, dCutoff: 2 };
 
+/** `?hands=1` (or 2) in the URL overrides maxHands, so the one-hand saving can be measured in any demo. */
+function urlMaxHands(): 1 | 2 | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('hands');
+    return v === '1' ? 1 : v === '2' ? 2 : null;
+  } catch {
+    return null;
+  }
+}
+
+const createHandFilters = (minCutoff: number) => ({
+  left: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff }),
+  right: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff }),
+});
+
 export function useTracker(
   videoRef: React.RefObject<HTMLVideoElement | null>,
   options: UseTrackerOptions = {}
 ) {
   const { hands = true, face = false, facing = 'user', enabled = true, audio = false } = options;
+  const maxHands: 1 | 2 = urlMaxHands() ?? options.maxHands ?? 2;
   const [isReady, setIsReady] = useState(false);
   const idlePaused = useIdlePaused();
   const [status, setStatus] = useState<TrackerStatus>('idle');
@@ -99,6 +127,13 @@ export function useTracker(
     confidence: options.confidence ?? 0.5,
   });
   const faceFilterRef = useRef(createOneEuroBank({ ...FACE_ONE_EURO_DEFAULTS, fast: LIP_FILTER }));
+  const handFiltersRef = useRef(createHandFilters(handSmoothingToMinCutoff(options.smoothing ?? 0.6)));
+  /** The hand smoothing slider moves the hand One Euro filter's resting cutoff (both sides). */
+  const applyHandSmoothing = (amount01: number) => {
+    const mc = handSmoothingToMinCutoff(amount01);
+    handFiltersRef.current.left.params.minCutoff = mc;
+    handFiltersRef.current.right.params.minCutoff = mc;
+  };
   const facingRef = useRef<Facing>(facing);
   facingRef.current = facing;
   const audioWantedRef = useRef(audio);
@@ -117,6 +152,7 @@ export function useTracker(
   useEffect(() => {
     if (options.smoothing !== undefined) {
       settingsRef.current.smoothingAlpha = smoothingToLerp(options.smoothing);
+      applyHandSmoothing(options.smoothing);
     }
   }, [options.smoothing]);
 
@@ -131,7 +167,9 @@ export function useTracker(
   }, [options.faceSmoothing]);
 
   const setSmoothing = useCallback((amount01: number) => {
-    settingsRef.current.smoothingAlpha = smoothingToLerp(Math.max(0, Math.min(1, amount01)));
+    const a = Math.max(0, Math.min(1, amount01));
+    settingsRef.current.smoothingAlpha = smoothingToLerp(a);
+    applyHandSmoothing(lerpToSmoothing(settingsRef.current.smoothingAlpha));
   }, []);
 
   const setConfidence = useCallback((threshold: number) => {
@@ -246,6 +284,8 @@ export function useTracker(
       lastDetectAt = 0;
       dedupe = true;
       faceFilterRef.current.reset();
+      handFiltersRef.current.left.reset();
+      handFiltersRef.current.right.reset();
       setIsReady(true);
       setStatus('live');
       dropHold();
@@ -478,7 +518,7 @@ export function useTracker(
               HandLandmarker.createFromOptions(vision, {
                 baseOptions: { modelAssetPath: HAND_MODEL_PATH, delegate: d },
                 runningMode: 'VIDEO',
-                numHands: 2,
+                numHands: maxHands,
                 minHandDetectionConfidence: 0.5,
                 minHandPresenceConfidence: 0.5,
                 minTrackingConfidence: 0.5,
@@ -511,6 +551,7 @@ export function useTracker(
         }
 
         statsRef.current.delegate = used;
+        statsRef.current.maxHands = maxHands;
         setDelegate(used);
         modelsReady = true;
         tryGo();
@@ -552,6 +593,7 @@ export function useTracker(
             confidence: settingsRef.current.confidence,
             smoothingAlpha: settingsRef.current.smoothingAlpha,
             faceFilter: faceFilterRef.current,
+            handFilters: handFiltersRef.current,
           });
           if (handLm && !runHand && prev) { next.hands = prev.hands; next.left = prev.left; next.right = prev.right; } // alternate tick: reuse
           frameRef.current = next;
@@ -594,7 +636,7 @@ export function useTracker(
       stopStream();
       dropAudio();
     };
-  }, [videoRef, hands, face, idlePaused, attempt, enabled]);
+  }, [videoRef, hands, face, idlePaused, attempt, enabled, maxHands]);
 
   // Flipping the camera reopens the stream only; the models and the mic stay as they are.
   useEffect(() => {

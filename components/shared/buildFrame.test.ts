@@ -164,4 +164,28 @@ describe('buildFrame face', () => {
     expect(f.face!.landmarks).toHaveLength(478);
     expect(f.face!.blendshapes.jawOpen).toBe(0.4);
   });
+
+  it('uses the per-side One Euro banks when given, and restarts a side that left the frame', () => {
+    const handFilters = { left: createOneEuroBank(), right: createOneEuroBank() };
+    const opts = { confidence: 0.5, smoothingAlpha: 0.5, handFilters };
+    const r = (x: number): RawHandResult => ({ landmarks: [handAt(x, 0.5)], handedness: [rightHandedness] });
+    const f1 = buildFrame(null, r(0.5), null, 1000, opts);
+    expect(f1.right!.landmarks[0].x).toBeCloseTo(0.5); // first sighting passes through
+    const f2 = buildFrame(f1, r(0.6), null, 1033, opts);
+    expect(f2.right!.landmarks[0].x).toBeGreaterThan(0.5);
+    expect(f2.right!.landmarks[0].x).toBeLessThan(0.6); // filtered, not raw
+    const gone = buildFrame(f2, { landmarks: [], handedness: [] }, null, 1066, opts);
+    expect(gone.right).toBeNull();
+    const back = buildFrame(gone, r(0.2), null, 1100, opts);
+    expect(back.right!.landmarks[0].x).toBeCloseTo(0.2); // no swoop from where it left
+  });
+
+  it('RAW (alpha 1) bypasses the hand banks', () => {
+    const handFilters = { left: createOneEuroBank(), right: createOneEuroBank() };
+    const opts = { confidence: 0.5, smoothingAlpha: 1, handFilters };
+    const r = (x: number): RawHandResult => ({ landmarks: [handAt(x, 0.5)], handedness: [rightHandedness] });
+    const f1 = buildFrame(null, r(0.5), null, 1000, opts);
+    const f2 = buildFrame(f1, r(0.6), null, 1033, opts);
+    expect(f2.right!.landmarks[0].x).toBeCloseTo(0.6);
+  });
 });

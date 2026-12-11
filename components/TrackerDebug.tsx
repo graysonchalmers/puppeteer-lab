@@ -47,7 +47,7 @@ const TrackerDebug: React.FC<Props> = ({ statsRef, historyRef, renderFpsRef }) =
   const slow = s.tickMs > BUDGET_MS;
   return (
     <div data-testid="tracker-debug" className="w-0 min-w-full pt-1 font-mono text-[8px] md:text-[10px] leading-tight text-[#7CFFB2] whitespace-nowrap overflow-hidden">
-      <div>loop {s.trackFps.toFixed(0)}  draw {draw.toFixed(0)} fps</div>
+      <div>loop {s.trackFps.toFixed(0)}  draw {draw.toFixed(0)} fps  max {s.maxHands}h</div>
       <div>cam {s.cameraFps > 0 ? `${s.cameraFps.toFixed(0)} fps` : 'n/a'}</div>
       <div className={slow ? 'text-amber-300' : undefined}>tick {s.tickMs.toFixed(0)}ms  hands {s.hands}</div>
       <div>hand {s.handMs.toFixed(0)}ms  face {s.faceMs.toFixed(0)}ms</div>
