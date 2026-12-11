@@ -52,7 +52,7 @@ const TrackerDebug: React.FC<Props> = ({ statsRef, historyRef, renderFpsRef }) =
       <div className={slow ? 'text-amber-300' : undefined}>tick {s.tickMs.toFixed(0)}ms  hands {s.hands}</div>
       <div>hand {s.handMs.toFixed(0)}ms  face {s.faceMs.toFixed(0)}ms</div>
       <div className={s.alternating ? 'text-amber-300' : undefined}>hand {s.handFps.toFixed(0)}fps{s.alternating ? '  ALT' : ''}</div>
-      <div>{s.delegate ?? 'no-delegate'}  face: {s.face ? 'yes' : 'no'}</div>
+      <div>{s.delegate ?? 'no-delegate'} {s.mode ?? ''}  face: {s.face ? 'yes' : 'no'}</div>
       <canvas ref={graphRef} width={GRAPH_W} height={GRAPH_H} className="w-full mt-1 rounded-sm bg-black/50 block" style={{ height: GRAPH_H }} />
     </div>
   );

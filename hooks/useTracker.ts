@@ -25,7 +25,7 @@
  *  - The OS can end the stream (iOS backgrounding): status 'lost' + resumeCamera().
  */
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { HandLandmarker, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import type { HandLandmarker, FaceLandmarker } from '@mediapipe/tasks-vision';
 import { MEDIAPIPE_WASM_PATH, HAND_MODEL_PATH, FACE_MODEL_PATH } from './mediapipeAssets';
 import { buildFrame } from '../components/shared/buildFrame';
 import { smoothingToLerp, lerpToSmoothing } from '../components/shared/smoothing';
@@ -42,7 +42,10 @@ import { TrackedFrame } from '../components/shared/trackerTypes';
 import { createFpsMeter } from '../components/shared/fpsMeter';
 import { createTrackerStats, createTickHistory, ema, TrackerStats } from '../components/shared/trackerStats';
 import { poke, registerTracker, holdAwake, useIdlePaused } from '../components/shared/idle';
-import { Facing, Delegate, resolveFacing, createWithDelegateFallback } from './cameraSupport';
+import { Facing, Delegate, resolveFacing } from './cameraSupport';
+import { createLandmarkers, LandmarkerSpec } from './landmarkers';
+import { shouldUseWorker, FromWorker, ToWorker } from './trackerProtocol';
+import type { RawHandResult, RawFaceResult } from '../components/shared/buildFrame';
 import {
   CameraIssue,
   CameraIssueKind,
@@ -143,6 +146,8 @@ export function useTracker(
   const enableMicRef = useRef<(() => Promise<void>) | null>(null);
   const acquiringRef = useRef(false); // a getUserMedia call is in flight: a retry tap must not stack a second
   const modelsFailedRef = useRef(false);
+  /** The tracking worker crashed once this session: later runs stay on the main thread. */
+  const workerFailedRef = useRef(false);
   /** The microphone track wrapped in its own stream; null when there is none. The recorder reads this. */
   const audioStreamRef = useRef<MediaStream | null>(null);
   const statsRef = useRef<TrackerStats>(createTrackerStats());
@@ -232,7 +237,15 @@ export function useTracker(
     const handMeter = createFpsMeter();
     statsRef.current = createTrackerStats(); // a fresh run starts from zero, but keeps writing into one object
 
+    // Off-main-thread tracking (B). null = the models run on the main thread (fallback, Safari/iOS, ?worker=0).
+    let worker: Worker | null = null;
+    let inFlight = false;    // one frame at a time goes to the worker; newer camera frames replace older ones
+    let frameSeq = 0;
+    const pending = new Map<number, boolean>(); // frame id -> did the hand model run
+
     const closeAll = () => {
+      worker?.terminate();
+      worker = null;
       handLandmarkerRef.current?.close();
       faceLandmarkerRef.current?.close();
       handLandmarkerRef.current = null;
@@ -283,6 +296,8 @@ export function useTracker(
       lastVideoTime = -1;
       lastDetectAt = 0;
       dedupe = true;
+      inFlight = false;
+      pending.clear();
       faceFilterRef.current.reset();
       handFiltersRef.current.left.reset();
       handFiltersRef.current.right.reset();
@@ -498,6 +513,41 @@ export function useTracker(
       }
     };
 
+    const abs = (p: string) => new URL(p, window.location.href).href;
+    const spec: LandmarkerSpec = {
+      wasmPath: abs(MEDIAPIPE_WASM_PATH),
+      handModelPath: abs(HAND_MODEL_PATH),
+      faceModelPath: abs(FACE_MODEL_PATH),
+      hands,
+      face,
+      maxHands,
+    };
+
+    /** Start the tracking worker and wait for its models; rejects (and cleans up) if it cannot. */
+    const startWorker = () =>
+      new Promise<Delegate>((resolve, reject) => {
+        const w = new Worker(new URL('./trackerWorker.ts', import.meta.url), { type: 'module' });
+        worker = w;
+        const giveUp = setTimeout(() => reject(new Error('tracking worker did not answer in 20 s')), 20000);
+        w.onmessage = (e: MessageEvent<FromWorker>) => {
+          const m = e.data;
+          if (m.type === 'ready') { clearTimeout(giveUp); resolve(m.delegate); }
+          else if (m.type === 'init-error') { clearTimeout(giveUp); reject(new Error(`${m.stage ?? 'tracking'} model: ${m.message}`)); }
+        };
+        w.onerror = (e) => { clearTimeout(giveUp); reject(new Error(e.message || 'tracking worker failed to start')); };
+        w.postMessage({ type: 'init', spec } satisfies ToWorker);
+      });
+
+    const onWorkerMessage = (e: MessageEvent<FromWorker>) => {
+      const m = e.data;
+      if (!isActive || m.type !== 'result') return;
+      inFlight = false;
+      const runHand = pending.get(m.id) ?? false;
+      pending.delete(m.id);
+      if (m.error) { console.warn('Detection failed this frame (worker)', m.error); return; }
+      publish(m.hand, m.face, m.t, runHand, m.handMs, m.faceMs);
+    };
+
     const setup = async () => {
       // The camera request goes out first so the permission prompt appears at once on the tap;
       // the models load meanwhile. Frames start when both are ready (tryGo).
@@ -507,51 +557,45 @@ export function useTracker(
       // then keeps the old requested-modality wording).
       let loading: 'hand' | 'face' | null = null;
       try {
-        const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_PATH);
-        if (!isActive) return;
-
-        let used: Delegate = 'GPU';
-        if (hands) {
-          loading = 'hand';
-          const r = await createWithDelegateFallback(
-            (d) =>
-              HandLandmarker.createFromOptions(vision, {
-                baseOptions: { modelAssetPath: HAND_MODEL_PATH, delegate: d },
-                runningMode: 'VIDEO',
-                numHands: maxHands,
-                minHandDetectionConfidence: 0.5,
-                minHandPresenceConfidence: 0.5,
-                minTrackingConfidence: 0.5,
-              }),
-            (e) => console.warn('Hand GPU delegate failed, using CPU', e)
-          );
-          if (!isActive) { r.value.close(); return; } // superseded while loading: never touch the newer run's refs
-          handLandmarkerRef.current = r.value;
-          if (r.delegate === 'CPU') used = 'CPU';
+        let used: Delegate | null = null;
+        const tryWorker =
+          !workerFailedRef.current &&
+          shouldUseWorker({
+            search: window.location.search,
+            userAgent: navigator.userAgent,
+            hasWorker: typeof Worker !== 'undefined',
+            hasOffscreenCanvas: typeof OffscreenCanvas !== 'undefined',
+            hasCreateImageBitmap: typeof createImageBitmap === 'function',
+          });
+        if (tryWorker) {
+          try {
+            used = await startWorker();
+            if (!isActive) return;
+            worker!.onmessage = onWorkerMessage;
+            worker!.onerror = (e) => {
+              // A crash mid-run: remember it and restart on the main thread (one quick re-setup, camera kept).
+              console.error('Tracking worker crashed; falling back to the main thread', e);
+              workerFailedRef.current = true;
+              if (isActive) setAttempt((a) => a + 1);
+            };
+          } catch (err) {
+            console.warn('Tracking worker unavailable, using the main thread:', err);
+            worker?.terminate();
+            worker = null;
+            if (!isActive) return;
+          }
         }
-        if (face) {
-          loading = 'face';
-          const r = await createWithDelegateFallback(
-            (d) =>
-              FaceLandmarker.createFromOptions(vision, {
-                baseOptions: { modelAssetPath: FACE_MODEL_PATH, delegate: d },
-                outputFaceBlendshapes: true,
-                outputFacialTransformationMatrixes: true,
-                runningMode: 'VIDEO',
-                numFaces: 1,
-                minFaceDetectionConfidence: 0.5,
-                minFacePresenceConfidence: 0.5,
-                minTrackingConfidence: 0.5,
-              }),
-            (e) => console.warn('Face GPU delegate failed, using CPU', e)
-          );
-          if (!isActive) { r.value.close(); return; }
-          faceLandmarkerRef.current = r.value;
-          if (r.delegate === 'CPU') used = 'CPU';
+        if (!worker) {
+          const m = await createLandmarkers(spec, () => isActive, (st) => (loading = st));
+          if (!m) return; // superseded while loading: never touch the newer run's refs
+          handLandmarkerRef.current = m.hand;
+          faceLandmarkerRef.current = m.face;
+          used = m.delegate;
         }
 
         statsRef.current.delegate = used;
         statsRef.current.maxHands = maxHands;
+        statsRef.current.mode = worker ? 'worker' : 'main';
         setDelegate(used);
         modelsReady = true;
         tryGo();
@@ -566,6 +610,37 @@ export function useTracker(
       }
     };
 
+    /** Turn one pair of raw results into the published frame and the debug numbers (both paths end here). */
+    const publish = (
+      handResult: RawHandResult | null,
+      faceResult: RawFaceResult | null,
+      capturedAt: number,
+      runHand: boolean,
+      handMs: number,
+      faceMs: number
+    ) => {
+      const prev = frameRef.current;
+      const next = buildFrame(prev, handResult, faceResult, capturedAt, {
+        confidence: settingsRef.current.confidence,
+        smoothingAlpha: settingsRef.current.smoothingAlpha,
+        faceFilter: faceFilterRef.current,
+        handFilters: handFiltersRef.current,
+      });
+      if (hands && !runHand && prev) { next.hands = prev.hands; next.left = prev.left; next.right = prev.right; } // alternate tick: reuse
+      frameRef.current = next;
+      const done = performance.now();
+      const st = statsRef.current;
+      st.trackFps = meter.tick(done);
+      if (runHand) { st.handMs = ema(st.handMs, handMs); st.handFps = handMeter.tick(done); }
+      if (face) st.faceMs = ema(st.faceMs, faceMs);
+      st.tickMs = ema(st.tickMs, done - capturedAt); // frame grab to published frame
+      st.alternating = alternating;
+      st.hands = next.hands.length;
+      st.face = !!next.face;
+      historyRef.current.push({ ms: done - capturedAt, hands: next.hands.length, handRan: runHand });
+      if (next.hands.length > 0) poke(); // playing with your hands is using the app
+    };
+
     const tick = () => {
       if (!videoRef.current || !isActive) return;
       const handLm = handLandmarkerRef.current;
@@ -575,7 +650,32 @@ export function useTracker(
       const now = performance.now();
       const fresh = video.currentTime !== lastVideoTime;
       if (!fresh && dedupe && lastDetectAt && now - lastDetectAt > 500) dedupe = false;
-      if (video.videoWidth > 0 && video.videoHeight > 0 && (fresh || !dedupe)) {
+      const ready = video.videoWidth > 0 && video.videoHeight > 0 && (fresh || !dedupe);
+
+      if (ready && worker) {
+        // Worker path: hand the newest frame over unless one is still being worked on (then skip it: latest wins).
+        if (!inFlight) {
+          inFlight = true;
+          lastVideoTime = video.currentTime;
+          lastDetectAt = now;
+          alternating = nextAlternating(alternating, statsRef.current.handMs + statsRef.current.faceMs, hands && face);
+          const runHand = hands && (!alternating || tickIndex % 2 === 0);
+          tickIndex++;
+          const id = ++frameSeq;
+          pending.set(id, runHand);
+          const w = worker;
+          createImageBitmap(video)
+            .then((bitmap) => {
+              if (!isActive || worker !== w) { bitmap.close(); inFlight = false; return; }
+              w.postMessage({ type: 'frame', id, t: now, bitmap, runHand, runFace: face } satisfies ToWorker, [bitmap]);
+            })
+            .catch((e) => {
+              pending.delete(id);
+              inFlight = false;
+              console.warn('Could not grab a camera frame for the worker', e);
+            });
+        }
+      } else if (ready) {
         lastVideoTime = video.currentTime;
         lastDetectAt = now;
         alternating = nextAlternating(alternating, statsRef.current.handMs + statsRef.current.faceMs, !!handLm && !!faceLm);
@@ -588,25 +688,7 @@ export function useTracker(
           const t1 = performance.now();
           const faceResult = faceLm ? faceLm.detectForVideo(video, now) : null;
           const t2 = performance.now();
-          const prev = frameRef.current;
-          const next = buildFrame(prev, handResult, faceResult, now, {
-            confidence: settingsRef.current.confidence,
-            smoothingAlpha: settingsRef.current.smoothingAlpha,
-            faceFilter: faceFilterRef.current,
-            handFilters: handFiltersRef.current,
-          });
-          if (handLm && !runHand && prev) { next.hands = prev.hands; next.left = prev.left; next.right = prev.right; } // alternate tick: reuse
-          frameRef.current = next;
-          const st = statsRef.current;
-          st.trackFps = meter.tick(now);
-          if (runHand) { st.handMs = ema(st.handMs, t1 - t0); st.handFps = handMeter.tick(now); }
-          if (faceLm) st.faceMs = ema(st.faceMs, t2 - t1);
-          st.tickMs = ema(st.tickMs, performance.now() - t0);
-          st.alternating = alternating;
-          st.hands = next.hands.length;
-          st.face = !!next.face;
-          historyRef.current.push({ ms: performance.now() - t0, hands: next.hands.length, handRan: runHand });
-          if (next.hands.length > 0) poke(); // playing with your hands is using the app
+          publish(handResult, faceResult, now, runHand, t1 - t0, t2 - t1);
         } catch (e) {
           console.warn('Detection failed this frame', e);
         }

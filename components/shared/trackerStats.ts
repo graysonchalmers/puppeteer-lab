@@ -19,7 +19,8 @@ export interface TrackerStats {
   /** Smoothed milliseconds spent in each model's detectForVideo (0 until it has run). */
   handMs: number;
   faceMs: number;
-  /** Smoothed milliseconds for the whole tick (both models plus buildFrame). */
+  /** Smoothed milliseconds from grabbing a camera frame to publishing its TrackedFrame (models plus buildFrame; in
+   * worker mode also the frame copy and the round trip). */
   tickMs: number;
   /** The hand model is running on alternate ticks (the cost policy kicked in). */
   alternating: boolean;
@@ -28,10 +29,12 @@ export interface TrackerStats {
   face: boolean;
   /** The hand model's numHands (1 or 2). */
   maxHands: number;
+  /** Where the models run: the tracking worker, or the main thread (fallback). null before they load. */
+  mode: 'worker' | 'main' | null;
 }
 
 export function createTrackerStats(): TrackerStats {
-  return { trackFps: 0, cameraFps: 0, handFps: 0, delegate: null, handMs: 0, faceMs: 0, tickMs: 0, alternating: false, hands: 0, face: false, maxHands: 2 };
+  return { trackFps: 0, cameraFps: 0, handFps: 0, delegate: null, handMs: 0, faceMs: 0, tickMs: 0, alternating: false, hands: 0, face: false, maxHands: 2, mode: null };
 }
 
 /** Exponential moving average; the first sample (prev 0) is taken as is. */
