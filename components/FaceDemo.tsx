@@ -86,7 +86,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
   const askForMic = micWanted && !micBlocked;
 
   const {
-    frameRef, isReady: isCameraReady, retry, activeFacing, canFlip, delegate, statsRef, historyRef,
+    frameRef, isReady: isCameraReady, retry, activeFacing, canFlip, delegate, statsRef, historyRef, setPrediction,
     status, cameraIssue, modelError, micStatus, audioStreamRef, enableMic, skipMic,
   } = useTracker(videoRef, { hands: true, face: true, faceSmoothing, facing, enabled: started, audio: askForMic });
   const error = modelError; // camera problems have their own card (cameraIssue)
@@ -543,7 +543,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                       </button>
                   </div>
                   <canvas ref={pipCanvasRef} className="rounded bg-black block" width={pipInitRef.current.w} height={pipInitRef.current.h} />
-                  {showDebug && <TrackerDebug statsRef={statsRef} historyRef={historyRef} renderFpsRef={renderFpsRef} />}
+                  {showDebug && <TrackerDebug statsRef={statsRef} historyRef={historyRef} renderFpsRef={renderFpsRef} onPrediction={setPrediction} />}
               </div>
           )}
 

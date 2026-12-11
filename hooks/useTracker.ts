@@ -35,6 +35,8 @@ import {
   handSmoothingToMinCutoff,
   FACE_ONE_EURO_DEFAULTS,
   HAND_ONE_EURO_DEFAULTS,
+  clampPredict,
+  PredictParams,
 } from '../components/shared/oneEuro';
 import { LIPS_OUTER, LIPS_INNER } from '../components/face/faceTopology';
 import { nextAlternating } from '../components/shared/facePolicy';
@@ -85,6 +87,13 @@ export interface UseTrackerOptions {
    * for testing.
    */
   maxHands?: 1 | 2;
+  /**
+   * Hand look-ahead in ms (0 = off, the default): pushes each hand point ahead along its recent velocity to hide part
+   * of the camera-plus-model delay. 30-60 ms is the useful range. `?lookahead=40` in the URL overrides it.
+   */
+  lookAheadMs?: number;
+  /** 0..1, how hard look-ahead backs off while a hand slows or turns (less overshoot). Default 0.8; `?damping=`. */
+  damping?: number;
 }
 
 /** How long a muted camera track may stay muted before it counts as lost (backgrounding mutes briefly, then unmutes). */
@@ -103,9 +112,24 @@ function urlMaxHands(): 1 | 2 | null {
   }
 }
 
-const createHandFilters = (minCutoff: number) => ({
-  left: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff }),
-  right: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff }),
+/** `?lookahead=<ms>` and `?damping=<0..1>` in the URL, for tuning the hand look-ahead in any demo. */
+function urlPredict(): { lookAheadMs?: number; damping?: number } {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const ms = q.get('lookahead');
+    const d = q.get('damping');
+    return { lookAheadMs: ms === null ? undefined : Number(ms), damping: d === null ? undefined : Number(d) };
+  } catch {
+    return {};
+  }
+}
+
+const DEFAULT_DAMPING = 0.8;
+
+/** Both hands share one PredictParams object, so a change reaches both banks at once. */
+const createHandFilters = (minCutoff: number, predict: PredictParams) => ({
+  left: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff, predict }),
+  right: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff, predict }),
 });
 
 export function useTracker(
@@ -130,7 +154,13 @@ export function useTracker(
     confidence: options.confidence ?? 0.5,
   });
   const faceFilterRef = useRef(createOneEuroBank({ ...FACE_ONE_EURO_DEFAULTS, fast: LIP_FILTER }));
-  const handFiltersRef = useRef(createHandFilters(handSmoothingToMinCutoff(options.smoothing ?? 0.6)));
+  const predictRef = useRef<PredictParams>(
+    clampPredict({
+      lookAheadMs: urlPredict().lookAheadMs ?? options.lookAheadMs ?? 0,
+      damping: urlPredict().damping ?? options.damping ?? DEFAULT_DAMPING,
+    })
+  );
+  const handFiltersRef = useRef(createHandFilters(handSmoothingToMinCutoff(options.smoothing ?? 0.6), predictRef.current));
   /** The hand smoothing slider moves the hand One Euro filter's resting cutoff (both sides). */
   const applyHandSmoothing = (amount01: number) => {
     const mc = handSmoothingToMinCutoff(amount01);
@@ -180,6 +210,21 @@ export function useTracker(
   const setConfidence = useCallback((threshold: number) => {
     settingsRef.current.confidence = threshold;
   }, []);
+
+  /** Change the hand look-ahead live (ms, 0 = off) and its damping (0..1); the URL values still win at load. */
+  const setPrediction = useCallback((lookAheadMs: number, damping: number = predictRef.current.damping) => {
+    Object.assign(predictRef.current, clampPredict({ lookAheadMs, damping }));
+    statsRef.current.lookAheadMs = predictRef.current.lookAheadMs;
+    statsRef.current.damping = predictRef.current.damping;
+  }, []);
+
+  useEffect(() => {
+    const url = urlPredict();
+    if (url.lookAheadMs !== undefined || url.damping !== undefined) return; // URL tuning wins
+    if (options.lookAheadMs !== undefined || options.damping !== undefined) {
+      setPrediction(options.lookAheadMs ?? predictRef.current.lookAheadMs, options.damping ?? predictRef.current.damping);
+    }
+  }, [options.lookAheadMs, options.damping, setPrediction]);
 
   const setFaceSmoothing = useCallback((amount01: number) => {
     faceFilterRef.current.params.minCutoff = faceSmoothingToMinCutoff(amount01);
@@ -596,6 +641,8 @@ export function useTracker(
         statsRef.current.delegate = used;
         statsRef.current.maxHands = maxHands;
         statsRef.current.mode = worker ? 'worker' : 'main';
+        statsRef.current.lookAheadMs = predictRef.current.lookAheadMs;
+        statsRef.current.damping = predictRef.current.damping;
         setDelegate(used);
         modelsReady = true;
         tryGo();
@@ -727,7 +774,7 @@ export function useTracker(
 
   const error = cameraIssue ? issueSentence(cameraIssue) : modelError;
   return {
-    frameRef, isReady, error, retry, activeFacing, canFlip, delegate, statsRef, historyRef, setSmoothing, setConfidence, setFaceSmoothing,
+    frameRef, isReady, error, retry, activeFacing, canFlip, delegate, statsRef, historyRef, setSmoothing, setConfidence, setFaceSmoothing, setPrediction,
     status, cameraIssue, modelError, micStatus, audioStreamRef, resumeCamera, enableMic, skipMic,
   };
 }

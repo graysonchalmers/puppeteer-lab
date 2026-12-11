@@ -31,10 +31,13 @@ export interface TrackerStats {
   maxHands: number;
   /** Where the models run: the tracking worker, or the main thread (fallback). null before they load. */
   mode: 'worker' | 'main' | null;
+  /** Hand look-ahead in ms (0 = off) and its damping (0..1). */
+  lookAheadMs: number;
+  damping: number;
 }
 
 export function createTrackerStats(): TrackerStats {
-  return { trackFps: 0, cameraFps: 0, handFps: 0, delegate: null, handMs: 0, faceMs: 0, tickMs: 0, alternating: false, hands: 0, face: false, maxHands: 2, mode: null };
+  return { trackFps: 0, cameraFps: 0, handFps: 0, delegate: null, handMs: 0, faceMs: 0, tickMs: 0, alternating: false, hands: 0, face: false, maxHands: 2, mode: null, lookAheadMs: 0, damping: 0.8 };
 }
 
 /** Exponential moving average; the first sample (prev 0) is taken as is. */
