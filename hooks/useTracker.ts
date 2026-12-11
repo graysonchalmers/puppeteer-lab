@@ -25,18 +25,29 @@
  *  - The OS can end the stream (iOS backgrounding): status 'lost' + resumeCamera().
  */
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { HandLandmarker, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import type { HandLandmarker, FaceLandmarker } from '@mediapipe/tasks-vision';
 import { MEDIAPIPE_WASM_PATH, HAND_MODEL_PATH, FACE_MODEL_PATH } from './mediapipeAssets';
 import { buildFrame } from '../components/shared/buildFrame';
-import { smoothingToLerp } from '../components/shared/smoothing';
-import { createOneEuroBank, faceSmoothingToMinCutoff, FACE_ONE_EURO_DEFAULTS } from '../components/shared/oneEuro';
+import { smoothingToLerp, lerpToSmoothing } from '../components/shared/smoothing';
+import {
+  createOneEuroBank,
+  faceSmoothingToMinCutoff,
+  handSmoothingToMinCutoff,
+  FACE_ONE_EURO_DEFAULTS,
+  HAND_ONE_EURO_DEFAULTS,
+  clampPredict,
+  PredictParams,
+} from '../components/shared/oneEuro';
 import { LIPS_OUTER, LIPS_INNER } from '../components/face/faceTopology';
 import { nextAlternating } from '../components/shared/facePolicy';
 import { TrackedFrame } from '../components/shared/trackerTypes';
 import { createFpsMeter } from '../components/shared/fpsMeter';
 import { createTrackerStats, createTickHistory, ema, TrackerStats } from '../components/shared/trackerStats';
 import { poke, registerTracker, holdAwake, useIdlePaused } from '../components/shared/idle';
-import { Facing, Delegate, resolveFacing, createWithDelegateFallback } from './cameraSupport';
+import { Facing, Delegate, resolveFacing } from './cameraSupport';
+import { createLandmarkers, LandmarkerSpec } from './landmarkers';
+import { shouldUseWorker, FromWorker, ToWorker } from './trackerProtocol';
+import type { RawHandResult, RawFaceResult } from '../components/shared/buildFrame';
 import {
   CameraIssue,
   CameraIssueKind,
@@ -70,6 +81,19 @@ export interface UseTrackerOptions {
   enabled?: boolean;
   /** Ask for the microphone together with the camera on the first request. Default false. */
   audio?: boolean;
+  /**
+   * Most hands to track, 1 or 2 (default 2). With 2, MediaPipe keeps running its palm detector every frame while it
+   * sees fewer than 2 hands, so a one-hand demo pays for a search it never needs. `?hands=1` in the URL forces 1
+   * for testing.
+   */
+  maxHands?: 1 | 2;
+  /**
+   * Hand look-ahead in ms (0 = off, the default): pushes each hand point ahead along its recent velocity to hide part
+   * of the camera-plus-model delay. 30-60 ms is the useful range. `?lookahead=40` in the URL overrides it.
+   */
+  lookAheadMs?: number;
+  /** 0..1, how hard look-ahead backs off while a hand slows or turns (less overshoot). Default 0.8; `?damping=`. */
+  damping?: number;
 }
 
 /** How long a muted camera track may stay muted before it counts as lost (backgrounding mutes briefly, then unmutes). */
@@ -78,11 +102,42 @@ const MUTE_GRACE_MS = 2500;
  * only about a third of 4 Hz speech motion; this passes about two thirds (sim, teardown 2026-10-04). */
 const LIP_FILTER = { points: [...LIPS_OUTER, ...LIPS_INNER], minCutoffScale: 6, dCutoff: 2 };
 
+/** `?hands=1` (or 2) in the URL overrides maxHands, so the one-hand saving can be measured in any demo. */
+function urlMaxHands(): 1 | 2 | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('hands');
+    return v === '1' ? 1 : v === '2' ? 2 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `?lookahead=<ms>` and `?damping=<0..1>` in the URL, for tuning the hand look-ahead in any demo. */
+function urlPredict(): { lookAheadMs?: number; damping?: number } {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const ms = q.get('lookahead');
+    const d = q.get('damping');
+    return { lookAheadMs: ms === null ? undefined : Number(ms), damping: d === null ? undefined : Number(d) };
+  } catch {
+    return {};
+  }
+}
+
+const DEFAULT_DAMPING = 0.8;
+
+/** Both hands share one PredictParams object, so a change reaches both banks at once. */
+const createHandFilters = (minCutoff: number, predict: PredictParams) => ({
+  left: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff, predict }),
+  right: createOneEuroBank({ ...HAND_ONE_EURO_DEFAULTS, minCutoff, predict }),
+});
+
 export function useTracker(
   videoRef: React.RefObject<HTMLVideoElement | null>,
   options: UseTrackerOptions = {}
 ) {
   const { hands = true, face = false, facing = 'user', enabled = true, audio = false } = options;
+  const maxHands: 1 | 2 = urlMaxHands() ?? options.maxHands ?? 2;
   const [isReady, setIsReady] = useState(false);
   const idlePaused = useIdlePaused();
   const [status, setStatus] = useState<TrackerStatus>('idle');
@@ -99,6 +154,19 @@ export function useTracker(
     confidence: options.confidence ?? 0.5,
   });
   const faceFilterRef = useRef(createOneEuroBank({ ...FACE_ONE_EURO_DEFAULTS, fast: LIP_FILTER }));
+  const predictRef = useRef<PredictParams>(
+    clampPredict({
+      lookAheadMs: urlPredict().lookAheadMs ?? options.lookAheadMs ?? 0,
+      damping: urlPredict().damping ?? options.damping ?? DEFAULT_DAMPING,
+    })
+  );
+  const handFiltersRef = useRef(createHandFilters(handSmoothingToMinCutoff(options.smoothing ?? 0.6), predictRef.current));
+  /** The hand smoothing slider moves the hand One Euro filter's resting cutoff (both sides). */
+  const applyHandSmoothing = (amount01: number) => {
+    const mc = handSmoothingToMinCutoff(amount01);
+    handFiltersRef.current.left.params.minCutoff = mc;
+    handFiltersRef.current.right.params.minCutoff = mc;
+  };
   const facingRef = useRef<Facing>(facing);
   facingRef.current = facing;
   const audioWantedRef = useRef(audio);
@@ -108,6 +176,8 @@ export function useTracker(
   const enableMicRef = useRef<(() => Promise<void>) | null>(null);
   const acquiringRef = useRef(false); // a getUserMedia call is in flight: a retry tap must not stack a second
   const modelsFailedRef = useRef(false);
+  /** The tracking worker crashed once this session: later runs stay on the main thread. */
+  const workerFailedRef = useRef(false);
   /** The microphone track wrapped in its own stream; null when there is none. The recorder reads this. */
   const audioStreamRef = useRef<MediaStream | null>(null);
   const statsRef = useRef<TrackerStats>(createTrackerStats());
@@ -117,6 +187,7 @@ export function useTracker(
   useEffect(() => {
     if (options.smoothing !== undefined) {
       settingsRef.current.smoothingAlpha = smoothingToLerp(options.smoothing);
+      applyHandSmoothing(options.smoothing);
     }
   }, [options.smoothing]);
 
@@ -131,12 +202,29 @@ export function useTracker(
   }, [options.faceSmoothing]);
 
   const setSmoothing = useCallback((amount01: number) => {
-    settingsRef.current.smoothingAlpha = smoothingToLerp(Math.max(0, Math.min(1, amount01)));
+    const a = Math.max(0, Math.min(1, amount01));
+    settingsRef.current.smoothingAlpha = smoothingToLerp(a);
+    applyHandSmoothing(lerpToSmoothing(settingsRef.current.smoothingAlpha));
   }, []);
 
   const setConfidence = useCallback((threshold: number) => {
     settingsRef.current.confidence = threshold;
   }, []);
+
+  /** Change the hand look-ahead live (ms, 0 = off) and its damping (0..1); the URL values still win at load. */
+  const setPrediction = useCallback((lookAheadMs: number, damping: number = predictRef.current.damping) => {
+    Object.assign(predictRef.current, clampPredict({ lookAheadMs, damping }));
+    statsRef.current.lookAheadMs = predictRef.current.lookAheadMs;
+    statsRef.current.damping = predictRef.current.damping;
+  }, []);
+
+  useEffect(() => {
+    const url = urlPredict();
+    if (url.lookAheadMs !== undefined || url.damping !== undefined) return; // URL tuning wins
+    if (options.lookAheadMs !== undefined || options.damping !== undefined) {
+      setPrediction(options.lookAheadMs ?? predictRef.current.lookAheadMs, options.damping ?? predictRef.current.damping);
+    }
+  }, [options.lookAheadMs, options.damping, setPrediction]);
 
   const setFaceSmoothing = useCallback((amount01: number) => {
     faceFilterRef.current.params.minCutoff = faceSmoothingToMinCutoff(amount01);
@@ -194,7 +282,15 @@ export function useTracker(
     const handMeter = createFpsMeter();
     statsRef.current = createTrackerStats(); // a fresh run starts from zero, but keeps writing into one object
 
+    // Off-main-thread tracking (B). null = the models run on the main thread (fallback, Safari/iOS, ?worker=0).
+    let worker: Worker | null = null;
+    let inFlight = false;    // one frame at a time goes to the worker; newer camera frames replace older ones
+    let frameSeq = 0;
+    const pending = new Map<number, boolean>(); // frame id -> did the hand model run
+
     const closeAll = () => {
+      worker?.terminate();
+      worker = null;
       handLandmarkerRef.current?.close();
       faceLandmarkerRef.current?.close();
       handLandmarkerRef.current = null;
@@ -245,7 +341,11 @@ export function useTracker(
       lastVideoTime = -1;
       lastDetectAt = 0;
       dedupe = true;
+      inFlight = false;
+      pending.clear();
       faceFilterRef.current.reset();
+      handFiltersRef.current.left.reset();
+      handFiltersRef.current.right.reset();
       setIsReady(true);
       setStatus('live');
       dropHold();
@@ -458,6 +558,41 @@ export function useTracker(
       }
     };
 
+    const abs = (p: string) => new URL(p, window.location.href).href;
+    const spec: LandmarkerSpec = {
+      wasmPath: abs(MEDIAPIPE_WASM_PATH),
+      handModelPath: abs(HAND_MODEL_PATH),
+      faceModelPath: abs(FACE_MODEL_PATH),
+      hands,
+      face,
+      maxHands,
+    };
+
+    /** Start the tracking worker and wait for its models; rejects (and cleans up) if it cannot. */
+    const startWorker = () =>
+      new Promise<Delegate>((resolve, reject) => {
+        const w = new Worker(new URL('./trackerWorker.ts', import.meta.url), { type: 'module' });
+        worker = w;
+        const giveUp = setTimeout(() => reject(new Error('tracking worker did not answer in 20 s')), 20000);
+        w.onmessage = (e: MessageEvent<FromWorker>) => {
+          const m = e.data;
+          if (m.type === 'ready') { clearTimeout(giveUp); resolve(m.delegate); }
+          else if (m.type === 'init-error') { clearTimeout(giveUp); reject(new Error(`${m.stage ?? 'tracking'} model: ${m.message}`)); }
+        };
+        w.onerror = (e) => { clearTimeout(giveUp); reject(new Error(e.message || 'tracking worker failed to start')); };
+        w.postMessage({ type: 'init', spec } satisfies ToWorker);
+      });
+
+    const onWorkerMessage = (e: MessageEvent<FromWorker>) => {
+      const m = e.data;
+      if (!isActive || m.type !== 'result') return;
+      inFlight = false;
+      const runHand = pending.get(m.id) ?? false;
+      pending.delete(m.id);
+      if (m.error) { console.warn('Detection failed this frame (worker)', m.error); return; }
+      publish(m.hand, m.face, m.t, runHand, m.handMs, m.faceMs);
+    };
+
     const setup = async () => {
       // The camera request goes out first so the permission prompt appears at once on the tap;
       // the models load meanwhile. Frames start when both are ready (tryGo).
@@ -467,50 +602,47 @@ export function useTracker(
       // then keeps the old requested-modality wording).
       let loading: 'hand' | 'face' | null = null;
       try {
-        const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_PATH);
-        if (!isActive) return;
-
-        let used: Delegate = 'GPU';
-        if (hands) {
-          loading = 'hand';
-          const r = await createWithDelegateFallback(
-            (d) =>
-              HandLandmarker.createFromOptions(vision, {
-                baseOptions: { modelAssetPath: HAND_MODEL_PATH, delegate: d },
-                runningMode: 'VIDEO',
-                numHands: 2,
-                minHandDetectionConfidence: 0.5,
-                minHandPresenceConfidence: 0.5,
-                minTrackingConfidence: 0.5,
-              }),
-            (e) => console.warn('Hand GPU delegate failed, using CPU', e)
-          );
-          if (!isActive) { r.value.close(); return; } // superseded while loading: never touch the newer run's refs
-          handLandmarkerRef.current = r.value;
-          if (r.delegate === 'CPU') used = 'CPU';
+        let used: Delegate | null = null;
+        const tryWorker =
+          !workerFailedRef.current &&
+          shouldUseWorker({
+            search: window.location.search,
+            userAgent: navigator.userAgent,
+            hasWorker: typeof Worker !== 'undefined',
+            hasOffscreenCanvas: typeof OffscreenCanvas !== 'undefined',
+            hasCreateImageBitmap: typeof createImageBitmap === 'function',
+          });
+        if (tryWorker) {
+          try {
+            used = await startWorker();
+            if (!isActive) return;
+            worker!.onmessage = onWorkerMessage;
+            worker!.onerror = (e) => {
+              // A crash mid-run: remember it and restart on the main thread (one quick re-setup, camera kept).
+              console.error('Tracking worker crashed; falling back to the main thread', e);
+              workerFailedRef.current = true;
+              if (isActive) setAttempt((a) => a + 1);
+            };
+          } catch (err) {
+            console.warn('Tracking worker unavailable, using the main thread:', err);
+            worker?.terminate();
+            worker = null;
+            if (!isActive) return;
+          }
         }
-        if (face) {
-          loading = 'face';
-          const r = await createWithDelegateFallback(
-            (d) =>
-              FaceLandmarker.createFromOptions(vision, {
-                baseOptions: { modelAssetPath: FACE_MODEL_PATH, delegate: d },
-                outputFaceBlendshapes: true,
-                outputFacialTransformationMatrixes: true,
-                runningMode: 'VIDEO',
-                numFaces: 1,
-                minFaceDetectionConfidence: 0.5,
-                minFacePresenceConfidence: 0.5,
-                minTrackingConfidence: 0.5,
-              }),
-            (e) => console.warn('Face GPU delegate failed, using CPU', e)
-          );
-          if (!isActive) { r.value.close(); return; }
-          faceLandmarkerRef.current = r.value;
-          if (r.delegate === 'CPU') used = 'CPU';
+        if (!worker) {
+          const m = await createLandmarkers(spec, () => isActive, (st) => (loading = st));
+          if (!m) return; // superseded while loading: never touch the newer run's refs
+          handLandmarkerRef.current = m.hand;
+          faceLandmarkerRef.current = m.face;
+          used = m.delegate;
         }
 
         statsRef.current.delegate = used;
+        statsRef.current.maxHands = maxHands;
+        statsRef.current.mode = worker ? 'worker' : 'main';
+        statsRef.current.lookAheadMs = predictRef.current.lookAheadMs;
+        statsRef.current.damping = predictRef.current.damping;
         setDelegate(used);
         modelsReady = true;
         tryGo();
@@ -525,6 +657,37 @@ export function useTracker(
       }
     };
 
+    /** Turn one pair of raw results into the published frame and the debug numbers (both paths end here). */
+    const publish = (
+      handResult: RawHandResult | null,
+      faceResult: RawFaceResult | null,
+      capturedAt: number,
+      runHand: boolean,
+      handMs: number,
+      faceMs: number
+    ) => {
+      const prev = frameRef.current;
+      const next = buildFrame(prev, handResult, faceResult, capturedAt, {
+        confidence: settingsRef.current.confidence,
+        smoothingAlpha: settingsRef.current.smoothingAlpha,
+        faceFilter: faceFilterRef.current,
+        handFilters: handFiltersRef.current,
+      });
+      if (hands && !runHand && prev) { next.hands = prev.hands; next.left = prev.left; next.right = prev.right; } // alternate tick: reuse
+      frameRef.current = next;
+      const done = performance.now();
+      const st = statsRef.current;
+      st.trackFps = meter.tick(done);
+      if (runHand) { st.handMs = ema(st.handMs, handMs); st.handFps = handMeter.tick(done); }
+      if (face) st.faceMs = ema(st.faceMs, faceMs);
+      st.tickMs = ema(st.tickMs, done - capturedAt); // frame grab to published frame
+      st.alternating = alternating;
+      st.hands = next.hands.length;
+      st.face = !!next.face;
+      historyRef.current.push({ ms: done - capturedAt, hands: next.hands.length, handRan: runHand });
+      if (next.hands.length > 0) poke(); // playing with your hands is using the app
+    };
+
     const tick = () => {
       if (!videoRef.current || !isActive) return;
       const handLm = handLandmarkerRef.current;
@@ -534,7 +697,32 @@ export function useTracker(
       const now = performance.now();
       const fresh = video.currentTime !== lastVideoTime;
       if (!fresh && dedupe && lastDetectAt && now - lastDetectAt > 500) dedupe = false;
-      if (video.videoWidth > 0 && video.videoHeight > 0 && (fresh || !dedupe)) {
+      const ready = video.videoWidth > 0 && video.videoHeight > 0 && (fresh || !dedupe);
+
+      if (ready && worker) {
+        // Worker path: hand the newest frame over unless one is still being worked on (then skip it: latest wins).
+        if (!inFlight) {
+          inFlight = true;
+          lastVideoTime = video.currentTime;
+          lastDetectAt = now;
+          alternating = nextAlternating(alternating, statsRef.current.handMs + statsRef.current.faceMs, hands && face);
+          const runHand = hands && (!alternating || tickIndex % 2 === 0);
+          tickIndex++;
+          const id = ++frameSeq;
+          pending.set(id, runHand);
+          const w = worker;
+          createImageBitmap(video)
+            .then((bitmap) => {
+              if (!isActive || worker !== w) { bitmap.close(); inFlight = false; return; }
+              w.postMessage({ type: 'frame', id, t: now, bitmap, runHand, runFace: face } satisfies ToWorker, [bitmap]);
+            })
+            .catch((e) => {
+              pending.delete(id);
+              inFlight = false;
+              console.warn('Could not grab a camera frame for the worker', e);
+            });
+        }
+      } else if (ready) {
         lastVideoTime = video.currentTime;
         lastDetectAt = now;
         alternating = nextAlternating(alternating, statsRef.current.handMs + statsRef.current.faceMs, !!handLm && !!faceLm);
@@ -547,24 +735,7 @@ export function useTracker(
           const t1 = performance.now();
           const faceResult = faceLm ? faceLm.detectForVideo(video, now) : null;
           const t2 = performance.now();
-          const prev = frameRef.current;
-          const next = buildFrame(prev, handResult, faceResult, now, {
-            confidence: settingsRef.current.confidence,
-            smoothingAlpha: settingsRef.current.smoothingAlpha,
-            faceFilter: faceFilterRef.current,
-          });
-          if (handLm && !runHand && prev) { next.hands = prev.hands; next.left = prev.left; next.right = prev.right; } // alternate tick: reuse
-          frameRef.current = next;
-          const st = statsRef.current;
-          st.trackFps = meter.tick(now);
-          if (runHand) { st.handMs = ema(st.handMs, t1 - t0); st.handFps = handMeter.tick(now); }
-          if (faceLm) st.faceMs = ema(st.faceMs, t2 - t1);
-          st.tickMs = ema(st.tickMs, performance.now() - t0);
-          st.alternating = alternating;
-          st.hands = next.hands.length;
-          st.face = !!next.face;
-          historyRef.current.push({ ms: performance.now() - t0, hands: next.hands.length, handRan: runHand });
-          if (next.hands.length > 0) poke(); // playing with your hands is using the app
+          publish(handResult, faceResult, now, runHand, t1 - t0, t2 - t1);
         } catch (e) {
           console.warn('Detection failed this frame', e);
         }
@@ -594,7 +765,7 @@ export function useTracker(
       stopStream();
       dropAudio();
     };
-  }, [videoRef, hands, face, idlePaused, attempt, enabled]);
+  }, [videoRef, hands, face, idlePaused, attempt, enabled, maxHands]);
 
   // Flipping the camera reopens the stream only; the models and the mic stay as they are.
   useEffect(() => {
@@ -603,7 +774,7 @@ export function useTracker(
 
   const error = cameraIssue ? issueSentence(cameraIssue) : modelError;
   return {
-    frameRef, isReady, error, retry, activeFacing, canFlip, delegate, statsRef, historyRef, setSmoothing, setConfidence, setFaceSmoothing,
+    frameRef, isReady, error, retry, activeFacing, canFlip, delegate, statsRef, historyRef, setSmoothing, setConfidence, setFaceSmoothing, setPrediction,
     status, cameraIssue, modelError, micStatus, audioStreamRef, resumeCamera, enableMic, skipMic,
   };
 }

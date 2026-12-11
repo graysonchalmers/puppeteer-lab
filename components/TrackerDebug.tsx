@@ -13,11 +13,18 @@ interface Props {
   statsRef: React.MutableRefObject<TrackerStats>;
   historyRef: React.MutableRefObject<ReturnType<typeof createTickHistory>>;
   renderFpsRef: React.MutableRefObject<number>;
+  /** When given, two sliders tune the hand look-ahead live (ms, 0 = off) and its damping. */
+  onPrediction?: (lookAheadMs: number, damping: number) => void;
 }
 
 const GRAPH_W = 120, GRAPH_H = 24, GRAPH_MAX_MS = 100, BUDGET_MS = 1000 / 30;
 
-const TrackerDebug: React.FC<Props> = ({ statsRef, historyRef, renderFpsRef }) => {
+const TrackerDebug: React.FC<Props> = ({ statsRef, historyRef, renderFpsRef, onPrediction }) => {
+  const [ahead, setAhead] = useState(() => ({ ms: statsRef.current.lookAheadMs, damp: statsRef.current.damping }));
+  const tune = (ms: number, damp: number) => {
+    setAhead({ ms, damp });
+    onPrediction?.(ms, damp);
+  };
   const [snap, setSnap] = useState<{ s: TrackerStats; draw: number }>(() => ({ s: { ...statsRef.current }, draw: renderFpsRef.current }));
   const graphRef = useRef<HTMLCanvasElement>(null);
 
@@ -47,12 +54,23 @@ const TrackerDebug: React.FC<Props> = ({ statsRef, historyRef, renderFpsRef }) =
   const slow = s.tickMs > BUDGET_MS;
   return (
     <div data-testid="tracker-debug" className="w-0 min-w-full pt-1 font-mono text-[8px] md:text-[10px] leading-tight text-[#7CFFB2] whitespace-nowrap overflow-hidden">
-      <div>loop {s.trackFps.toFixed(0)}  draw {draw.toFixed(0)} fps</div>
+      <div>loop {s.trackFps.toFixed(0)}  draw {draw.toFixed(0)} fps  max {s.maxHands}h</div>
       <div>cam {s.cameraFps > 0 ? `${s.cameraFps.toFixed(0)} fps` : 'n/a'}</div>
       <div className={slow ? 'text-amber-300' : undefined}>tick {s.tickMs.toFixed(0)}ms  hands {s.hands}</div>
       <div>hand {s.handMs.toFixed(0)}ms  face {s.faceMs.toFixed(0)}ms</div>
       <div className={s.alternating ? 'text-amber-300' : undefined}>hand {s.handFps.toFixed(0)}fps{s.alternating ? '  ALT' : ''}</div>
-      <div>{s.delegate ?? 'no-delegate'}  face: {s.face ? 'yes' : 'no'}</div>
+      <div>{s.delegate ?? 'no-delegate'} {s.mode ?? ''}  face: {s.face ? 'yes' : 'no'}</div>
+      <div>ahead {s.lookAheadMs > 0 ? `${s.lookAheadMs.toFixed(0)}ms damp ${s.damping.toFixed(2)}` : 'off'}</div>
+      {onPrediction && (
+        <div className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-1 pointer-events-auto">
+          <label htmlFor="dbg-ahead">ahead</label>
+          <input id="dbg-ahead" data-testid="debug-lookahead" type="range" min={0} max={100} step={5} value={ahead.ms}
+            onChange={(e) => tune(Number(e.target.value), ahead.damp)} className="h-3 accent-[#7CFFB2]" />
+          <label htmlFor="dbg-damp">damp</label>
+          <input id="dbg-damp" data-testid="debug-damping" type="range" min={0} max={1} step={0.05} value={ahead.damp}
+            onChange={(e) => tune(ahead.ms, Number(e.target.value))} className="h-3 accent-[#7CFFB2]" />
+        </div>
+      )}
       <canvas ref={graphRef} width={GRAPH_W} height={GRAPH_H} className="w-full mt-1 rounded-sm bg-black/50 block" style={{ height: GRAPH_H }} />
     </div>
   );
