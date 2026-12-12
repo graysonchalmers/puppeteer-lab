@@ -12,7 +12,7 @@ import { Landmark } from '../shared/trackerTypes';
 import { fitProjection, Projection } from './projection';
 import { MeshDetail } from './faceGeometry';
 import { PuppetScene, SceneView } from './PuppetScene';
-import { PuppetState, boostBrows, boostJaw, boostBlink, teethGap } from './puppetState';
+import { PuppetState, boostBrows, boostJaw, boostBlink, boostMouth, teethGap } from './puppetState';
 import { LEFT_EYE_CONTOUR, RIGHT_EYE_CONTOUR, LEFT_EYEBROW, RIGHT_EYEBROW, MOCAP_POINTS } from './faceTopology';
 
 export const STAGE_BG = '#090A0C';
@@ -100,7 +100,7 @@ export function drawPuppet(ctx: CanvasRenderingContext2D, frame: PuppetFrame, w:
   let face: Landmark[] | null = null;
   let eyeSource: Landmark[] | null = null;
   if (frame.face && frame.face.length >= 468) {
-    eyeSource = boostJaw(boostBrows(frame.face, frame.state.brows, opts.browBoost, opts.videoAspect), frame.state, opts.jawBoost, opts.videoAspect);
+    eyeSource = boostMouth(boostJaw(boostBrows(frame.face, frame.state.brows, opts.browBoost, opts.videoAspect), frame.state, opts.jawBoost, opts.videoAspect), frame.state, opts.videoAspect);
     face = boostBlink(eyeSource, frame.state, opts.blinkBoost);
   }
   const canvas = ctx.canvas as HTMLCanvasElement;

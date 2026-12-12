@@ -18,12 +18,15 @@ import TrackerDebug from './TrackerDebug';
 import { pipDims } from './face/pipSize';
 import { createFpsMeter } from './shared/fpsMeter';
 import { Facing } from '../hooks/cameraSupport';
-import { INITIAL_PUPPET_STATE, stepPuppetState } from './face/puppetState';
+import { INITIAL_PUPPET_STATE, stepPuppetState, PUPPET_SIDES } from './face/puppetState';
+import { rawShapes, tuneShapes } from './face/shapeTuning';
+import ShapeTuningPanel, { ShapeReadings, ReadingSource } from './face/ShapeTuningPanel';
+import { useTuningProfiles } from '../hooks/useTuningProfiles';
 import { JAW_OPEN_ABOVE } from './face/mouthState';
 import { parseFacePrefs, DEFAULT_FACE_PREFS, FACE_PREFS_STORAGE_KEY } from './face/facePrefs';
 import { frameToCapture } from './face/captureFrame';
 import { viewFrame } from './shared/mirrorFrame';
-import { useRecorder, findFrameIndex } from '../hooks/useRecorder';
+import { useRecorder, findFrameIndex, loopAround } from '../hooks/useRecorder';
 import PlaybackOptions from './PlaybackOptions';
 import { useCleanedFrames, useCleanupPrefs } from '../hooks/useCleanedFrames';
 import { FRONT_VIEW, OrbitView } from './face/orbitState';
@@ -86,17 +89,21 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
   const askForMic = micWanted && !micBlocked;
 
   const {
-    frameRef, isReady: isCameraReady, retry, activeFacing, canFlip, delegate, statsRef, historyRef,
+    frameRef, isReady: isCameraReady, retry, activeFacing, canFlip, delegate, statsRef, historyRef, setPrediction,
     status, cameraIssue, modelError, micStatus, audioStreamRef, enableMic, skipMic,
   } = useTracker(videoRef, { hands: true, face: true, faceSmoothing, facing, enabled: started, audio: askForMic });
   const error = modelError; // camera problems have their own card (cameraIssue)
   const soundOn = micStatus === 'on';
-  const [browBoost, setBrowBoost] = useState(savedPrefs.browBoost);
-  const [jawBoost, setJawBoost] = useState(savedPrefs.jawBoost);
-  const [blinkBoost, setBlinkBoost] = useState(savedPrefs.blinkBoost);
+  // Shape Tuning replaced the Brow / Jaw / Blink Boost sliders: the renderer runs at Boost 1 and each
+  // shape's Strength carries the push. Old saved boosts seed the first profile (and Reset), so nothing jumps.
+  const [boostSeed] = useState(() => ({ browBoost: savedPrefs.browBoost, jawBoost: savedPrefs.jawBoost, blinkBoost: savedPrefs.blinkBoost }));
+  const tuning = useTuningProfiles(boostSeed);
+  const tuningRef = useRef(tuning.profile);
+  tuningRef.current = tuning.profile; // read by the render loop, whose effect does not re-run on an edit
+  const readingsRef = useRef<ShapeReadings | null>(null);
   useEffect(() => {
-    try { localStorage.setItem(FACE_PREFS_STORAGE_KEY, JSON.stringify({ faceSmoothing, browBoost, jawBoost, blinkBoost })); } catch {}
-  }, [faceSmoothing, browBoost, jawBoost, blinkBoost]);
+    try { localStorage.setItem(FACE_PREFS_STORAGE_KEY, JSON.stringify({ ...boostSeed, faceSmoothing })); } catch {}
+  }, [faceSmoothing, boostSeed]);
   const [creaseAngle, setCreaseAngle] = useState(90);
   const [meshDetail, setMeshDetail] = useState<MeshDetail>('low');
   const puppetStateRef = useRef(INITIAL_PUPPET_STATE);
@@ -104,6 +111,8 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
 
   // Recorder Hook
   const recorder = useRecorder('FACE', audioStreamRef); // takes use the mic the camera request already got: no prompt on Record
+
+  const tuningSource: ReadingSource = recorder.isPlaying ? 'take' : isCameraReady ? 'live' : 'none';
 
   // Cleanup is a playback layer: it never touches the buffer, the exports or the upload (all raw).
   const [cleanupPrefs, setCleanupPrefs] = useCleanupPrefs();
@@ -282,7 +291,17 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
               // live view uses the live camera's.
               const aspect = exportFrameRef.current || recorder.isPlaying ? takeAspect() : videoAspectRef.current;
 
-              puppetStateRef.current = stepPuppetState(puppetStateRef.current, currentLandmarks, currentBlendshapesRecord, aspect, blinkBoost);
+              const prof = tuningRef.current;
+              puppetStateRef.current = stepPuppetState(puppetStateRef.current, currentLandmarks, currentBlendshapesRecord, aspect, 1, prof);
+              // Shape Tuning meters (read by the panel's own rAF loop).
+              if (!exportFrameRef.current) {
+                  if (currentLandmarks) {
+                      const raw = rawShapes(currentBlendshapesRecord, PUPPET_SIDES);
+                      readingsRef.current = { raw, tuned: tuneShapes(raw, prof) };
+                  } else {
+                      readingsRef.current = null;
+                  }
+              }
 
               // Render Stylized Puppet Character
               const orbiting = orbitOnRef.current && recorder.isPlaying && !exportFrameRef.current;
@@ -290,9 +309,9 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                   showGazeRays,
                   showMocapDots,
                   videoAspect: aspect,
-                  browBoost,
-                  jawBoost,
-                  blinkBoost,
+                  browBoost: 1,
+                  jawBoost: 1,
+                  blinkBoost: 1,
                   creaseAngle,
                   meshDetail,
                   view: orbiting ? { ...orbitViewRef.current, pivot: depthRef.current.pivot } : null,
@@ -319,7 +338,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
       render();
 
       return () => cancelAnimationFrame(animationFrameId);
-  }, [isCameraReady, recorder.isRecording, recorder.isPlaying, showPip, showGazeRays, showMocapDots, browBoost, jawBoost, blinkBoost, creaseAngle, meshDetail]);
+  }, [isCameraReady, recorder.isRecording, recorder.isPlaying, showPip, showGazeRays, showMocapDots, creaseAngle, meshDetail]);
 
   // Exports render in real time: keep the idle auto-pause away meanwhile.
   const exporting = exportState !== null;
@@ -365,8 +384,8 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                   exportCanvas = ctx.canvas as HTMLCanvasElement;
                   exportFrameRef.current = frame;
                   const face = frame.faceLandmarks ?? null;
-                  state = stepPuppetState(state, face, frame.blendshapes, aspect, blinkBoost);
-                  drawPuppet(ctx, { face, hands: frame.landmarks ?? [], state }, w, h, { showGazeRays, showMocapDots, videoAspect: aspect, browBoost, jawBoost, blinkBoost, creaseAngle, meshDetail });
+                  state = stepPuppetState(state, face, frame.blendshapes, aspect, 1, tuningRef.current);
+                  drawPuppet(ctx, { face, hands: frame.landmarks ?? [], state }, w, h, { showGazeRays, showMocapDots, videoAspect: aspect, browBoost: 1, jawBoost: 1, blinkBoost: 1, creaseAngle, meshDetail });
               },
               onProgress: (ms) => {
                   const now = performance.now();
@@ -543,7 +562,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                       </button>
                   </div>
                   <canvas ref={pipCanvasRef} className="rounded bg-black block" width={pipInitRef.current.w} height={pipInitRef.current.h} />
-                  {showDebug && <TrackerDebug statsRef={statsRef} historyRef={historyRef} renderFpsRef={renderFpsRef} />}
+                  {showDebug && <TrackerDebug statsRef={statsRef} historyRef={historyRef} renderFpsRef={renderFpsRef} onPrediction={setPrediction} />}
               </div>
           )}
 
@@ -635,68 +654,15 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                  </div>
              </div>
 
-             {/* Brow Boost (puppetState.boostBrows) */}
-             <div className="bg-[#111317] p-2.5 rounded border border-white/5">
-                 <div className="flex justify-between text-[11px] text-gray-300 mb-1.5">
-                     <span className="text-gray-400">Brow Boost</span>
-                     <span className="text-white font-bold tabular-nums">{Math.round(browBoost * 100)}%</span>
-                 </div>
-                 <input
-                     type="range"
-                     min={0}
-                     max={1}
-                     step={0.05}
-                     value={browBoost}
-                     onChange={(e) => setBrowBoost(parseFloat(e.target.value))}
-                     className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] pl-range"
-                     title="How far the puppet brows travel when you raise or lower yours."
-                 />
-                 <div className="flex justify-between text-[9px] text-gray-500 mt-1">
-                     <span>RAW</span><span>EXAGGERATED</span>
-                 </div>
-             </div>
-
-             {/* Jaw Boost (puppetState.teethGap / boostJaw) */}
-             <div className="bg-[#111317] p-2.5 rounded border border-white/5">
-                 <div className="flex justify-between text-[11px] text-gray-300 mb-1.5">
-                     <span className="text-gray-400">Jaw Boost</span>
-                     <span className="text-white font-bold tabular-nums">{Math.round(jawBoost * 100)}%</span>
-                 </div>
-                 <input
-                     type="range"
-                     min={0}
-                     max={1}
-                     step={0.05}
-                     value={jawBoost}
-                     onChange={(e) => setJawBoost(parseFloat(e.target.value))}
-                     className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] pl-range"
-                     title="How readily the teeth part and the jaw drops when you talk."
-                 />
-                 <div className="flex justify-between text-[9px] text-gray-500 mt-1">
-                     <span>RAW</span><span>EXAGGERATED</span>
-                 </div>
-             </div>
-
-             {/* Blink Boost (puppetState.boostBlink) */}
-             <div className="bg-[#111317] p-2.5 rounded border border-white/5">
-                 <div className="flex justify-between text-[11px] text-gray-300 mb-1.5">
-                     <span className="text-gray-400">Blink Boost</span>
-                     <span className="text-white font-bold tabular-nums">{Math.round(blinkBoost * 100)}%</span>
-                 </div>
-                 <input
-                     type="range"
-                     min={0}
-                     max={1}
-                     step={0.05}
-                     value={blinkBoost}
-                     onChange={(e) => setBlinkBoost(parseFloat(e.target.value))}
-                     className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] pl-range"
-                     title="How far your blinks close the puppet's lids; real blinks snap shut."
-                 />
-                 <div className="flex justify-between text-[9px] text-gray-500 mt-1">
-                     <span>RAW</span><span>EXAGGERATED</span>
-                 </div>
-             </div>
+             {/* Shape Tuning (shapeTuning.ts): replaces Brow / Jaw / Blink Boost */}
+             <ShapeTuningPanel
+                 tuning={tuning}
+                 seed={boostSeed}
+                 readingsRef={readingsRef}
+                 source={tuningSource}
+                 loop={recorder.loopRange}
+                 onLoopToggle={() => recorder.setLoopRange(recorder.loopRange ? null : loopAround(recorder.getPlaybackTimeMs(), recorder.durationMs))}
+             />
 
              {/* Crease Angle (faceGeometry crease-angle normals) */}
              <div className="bg-[#111317] p-2.5 rounded border border-white/5">

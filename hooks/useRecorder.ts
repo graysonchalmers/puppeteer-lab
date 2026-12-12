@@ -86,6 +86,25 @@ export function findFrameIndex(frames: { timestamp: number }[], t: number): numb
  * live); null/dead = the take is motion only. Its tracks are borrowed: Stop and unmount only mute them, never
  * stop them. Without it (the other demos) the old behaviour stays: ask for the microphone when Record is pressed.
  */
+export interface LoopRange { startMs: number; endMs: number }
+
+/** A window of `widthMs` centred on the playhead, kept inside the take. */
+export function loopAround(playheadMs: number, durationMs: number, widthMs = 2000): LoopRange {
+  const w = Math.min(widthMs, Math.max(0, durationMs));
+  const start = Math.max(0, Math.min(durationMs - w, playheadMs - w / 2));
+  return { startMs: start, endMs: start + w };
+}
+
+/** Where playback should be: inside the loop window when one is set (else the whole take), and whether it jumped. */
+export function wrapPlayback(t: number, durationMs: number, range: LoopRange | null): { t: number; wrapped: boolean } {
+  if (range && range.endMs - range.startMs > 0) {
+    if (t > range.endMs || t < range.startMs) return { t: range.startMs, wrapped: true };
+    return { t, wrapped: false };
+  }
+  if (durationMs > 0 && t > durationMs) return { t: 0, wrapped: true };
+  return { t, wrapped: false };
+}
+
 export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current: MediaStream | null }) => {
     const [isRecording, setIsRecording] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -106,6 +125,9 @@ export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current
     const pausedAtMsRef = useRef(0);
     const resumeAfterScrubRef = useRef(false);
     const [durationMs, setDurationMs] = useState(0);
+    // Loop window (Shape Tuning: replay one moment while tuning). null = loop the whole take.
+    const loopRangeRef = useRef<LoopRange | null>(null);
+    const [loopRange, setLoopRangeState] = useState<LoopRange | null>(null);
 
     // Audio recording & playback refs
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -322,6 +344,8 @@ export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current
                 audioElementRef.current?.play().catch(() => {});
                 return;
             }
+            loopRangeRef.current = null;
+            setLoopRangeState(null);
             setIsPlaying(false);
             audioElementRef.current?.pause();
         } else {
@@ -344,6 +368,8 @@ export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current
 
     const scrubTo = useCallback((timeMs: number) => {
         const ms = Math.max(0, Math.min(lastTimestamp(), timeMs));
+        const r = loopRangeRef.current;
+        if (r && (ms < r.startMs || ms > r.endMs)) { loopRangeRef.current = null; setLoopRangeState(null); } // scrubbed away: loop the whole take again
         pausedAtMsRef.current = ms;
         playbackStartTimeRef.current = performance.now() - ms;
         if (audioElementRef.current && audioUrlRef.current) {
@@ -376,8 +402,16 @@ export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current
         audioElementRef.current?.play().catch(() => {});
     }, []);
 
+    /** Loop a window of the take (or the whole take with null). Starting a loop jumps into it. */
+    const setLoopRange = useCallback((range: LoopRange | null) => {
+        loopRangeRef.current = range;
+        setLoopRangeState(range);
+    }, []);
+
     /** Exit playback entirely: back to live view in one click. */
     const stopPlayback = useCallback(() => {
+        loopRangeRef.current = null;
+        setLoopRangeState(null);
         setIsPlaying(false);
         pausedRef.current = false;
         setIsPaused(false);
@@ -394,12 +428,15 @@ export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current
         const duration = frames[frames.length - 1].timestamp;
 
         // Loop (never while paused; never on a degenerate one-frame take)
-        if (!pausedRef.current && duration > 0 && playbackTime > duration) {
-            playbackStartTimeRef.current = now;
-            playbackTime = 0;
-            if (audioElementRef.current && audioUrlRef.current) {
-                audioElementRef.current.currentTime = 0;
-                audioElementRef.current.play().catch(() => {});
+        if (!pausedRef.current && duration > 0) {
+            const next = wrapPlayback(playbackTime, duration, loopRangeRef.current);
+            if (next.wrapped) {
+                playbackStartTimeRef.current = now - next.t;
+                playbackTime = next.t;
+                if (audioElementRef.current && audioUrlRef.current) {
+                    try { audioElementRef.current.currentTime = next.t / 1000; } catch { /* metadata not loaded */ }
+                    audioElementRef.current.play().catch(() => {});
+                }
             }
         }
 
@@ -603,6 +640,8 @@ export const useRecorder = (type: TrackingType, sharedAudio?: { readonly current
         scrubTo,
         endScrub,
         getPlaybackFrame,
+        loopRange,
+        setLoopRange,
         exportData,
         loadData,
         getFrames,
