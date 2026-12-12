@@ -26,7 +26,7 @@ import { JAW_OPEN_ABOVE } from './face/mouthState';
 import { parseFacePrefs, DEFAULT_FACE_PREFS, FACE_PREFS_STORAGE_KEY } from './face/facePrefs';
 import { frameToCapture } from './face/captureFrame';
 import { viewFrame } from './shared/mirrorFrame';
-import { useRecorder, findFrameIndex } from '../hooks/useRecorder';
+import { useRecorder, findFrameIndex, loopAround } from '../hooks/useRecorder';
 import PlaybackOptions from './PlaybackOptions';
 import { useCleanedFrames, useCleanupPrefs } from '../hooks/useCleanedFrames';
 import { FRONT_VIEW, OrbitView } from './face/orbitState';
@@ -660,6 +660,8 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                  seed={boostSeed}
                  readingsRef={readingsRef}
                  source={tuningSource}
+                 loop={recorder.loopRange}
+                 onLoopToggle={() => recorder.setLoopRange(recorder.loopRange ? null : loopAround(recorder.getPlaybackTimeMs(), recorder.durationMs))}
              />
 
              {/* Crease Angle (faceGeometry crease-angle normals) */}

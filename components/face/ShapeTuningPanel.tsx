@@ -26,6 +26,9 @@ interface Props {
   /** Latest frame's raw and tuned values; null when no face is in view. */
   readingsRef: React.MutableRefObject<ShapeReadings | null>;
   source: ReadingSource;
+  /** Take playback only: the loop window (null = whole take) and a toggle that loops around the playhead. */
+  loop?: { startMs: number; endMs: number } | null;
+  onLoopToggle?: () => void;
 }
 
 const CAPTURE_MS = 1000;
@@ -60,7 +63,7 @@ function curvePath(p: TuneParams): string {
   return d;
 }
 
-const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source }) => {
+const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, loop, onLoopToggle }) => {
   const { profile } = tuning;
   const [open, setOpen] = useState<ShapeId>('smile');
   const [side, setSide] = useState<0 | 1>(0);
@@ -240,6 +243,19 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source }
           {capture?.kind === 'max' ? `HOLD IT ${capture.left.toFixed(1)}s` : `CAPTURE MAX: ${openMeta.label.toUpperCase()}`}
         </button>
       </div>
+      {source === 'take' && onLoopToggle && (
+        <button
+          type="button"
+          onClick={onLoopToggle}
+          aria-pressed={!!loop}
+          title={loop
+            ? 'Stop looping this moment and play the whole take again.'
+            : 'Replay two seconds around the playhead over and over, so you can tune or capture on one moment of the take. Scrub to the moment first.'}
+          className={`w-full min-h-[44px] md:min-h-[30px] rounded text-[10px] font-bold tracking-wider ${loop ? 'bg-[#EE3B2B]/20 text-[#EE3B2B] border border-[#EE3B2B]/50' : 'bg-[#22242B] text-white'}`}
+        >
+          {loop ? `LOOPING ${(loop.startMs / 1000).toFixed(1)}s TO ${(loop.endMs / 1000).toFixed(1)}s · STOP` : 'LOOP 2s AROUND THE PLAYHEAD'}
+        </button>
+      )}
       {note && <div role="status" className="text-[10px] text-gray-300 leading-relaxed">{note}</div>}
 
       {/* Shapes */}
@@ -285,7 +301,7 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source }
                               type="button"
                               onClick={() => setSide(i)}
                               title={`Edit the side the tracker calls ${PUPPET_SIDES[i]}. If it moves the other corner of the puppet, use the other tab.`}
-                              className={`px-2 min-h-[44px] md:min-h-0 md:py-0.5 rounded text-[10px] font-bold ${side === i ? 'bg-[#EE3B2B] text-white' : 'bg-[#22242B] text-gray-400'}`}
+                              className={`px-2 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:py-0.5 rounded text-[10px] font-bold ${side === i ? 'bg-[#EE3B2B] text-white' : 'bg-[#22242B] text-gray-400'}`}
                             >
                               {PUPPET_SIDES[i].toUpperCase()}
                             </button>
@@ -333,7 +349,7 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source }
                         onClick={() => tuning.update(resetShape(profile, s.id, seed))}
                         title={`Put ${s.label.toLowerCase()} back to its default floor, ceiling, strength and curve`}
                         aria-label={`Reset ${s.label}`}
-                        className="flex items-center gap-1 text-[9px] text-gray-400 hover:text-white min-h-[44px] md:min-h-0 px-1"
+                        className="flex items-center justify-center gap-1 text-[9px] text-gray-400 hover:text-white min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-1"
                       >
                         <RotateCcw size={10} /> RESET
                       </button>
