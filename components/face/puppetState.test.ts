@@ -7,8 +7,9 @@ import { Landmark } from '../shared/trackerTypes';
 import {
   INITIAL_PUPPET_STATE, stepPuppetState, browLift, boostBrows, BROW_BOOST_MAX,
   BROW_DOWN_SCALE, teethGap, boostJaw, JAW_BOOST_MAX, JAW_REST, JAW_FULL, JAW_GAIN,
-  eyeClosure, boostBlink, BLINK_GAIN, LID_MEET,
+  eyeClosure, boostBlink, BLINK_GAIN, LID_MEET, boostMouth,
 } from './puppetState';
+import { defaultProfile, setParam } from './shapeTuning';
 import { LEFT_EYEBROW, RIGHT_EYEBROW, LEFT_EYE_CONTOUR, LEFT_EYE_LID_PAIRS, RIGHT_EYE_LID_PAIRS } from './faceTopology';
 
 /** 478 points; chin 152 at y=0.8, forehead 10 at y=0.2; lip gap `gap` over width 0.2. */
@@ -256,5 +257,54 @@ describe('boostBlink', () => {
   it('returns the input untouched with eyes open', () => {
     const lm = lidFace();
     expect(boostBlink(lm, INITIAL_PUPPET_STATE, 0.5)).toBe(lm);
+  });
+});
+
+describe('shape tuning in the puppet state', () => {
+  it('without a profile, smile and frown stay at 0 (the old behaviour)', () => {
+    const s = stepPuppetState(INITIAL_PUPPET_STATE, face(), { mouthSmileLeft: 0.9, mouthSmileRight: 0.9 }, 1);
+    expect(s.smile).toEqual([0, 0]);
+    expect(s.frown).toEqual([0, 0]);
+  });
+  it('a profile drives smile toward its tuned value', () => {
+    let s = INITIAL_PUPPET_STATE;
+    for (let i = 0; i < 30; i++) s = stepPuppetState(s, face(), { mouthSmileLeft: 0.8, mouthSmileRight: 0.8 }, 1, 1, defaultProfile());
+    expect(s.smile[0]).toBeCloseTo(1, 2);
+    expect(s.smile[1]).toBeCloseTo(1, 2);
+  });
+  it('the default profile leaves the jaw as it was', () => {
+    let a = INITIAL_PUPPET_STATE, b = INITIAL_PUPPET_STATE;
+    for (let i = 0; i < 10; i++) {
+      a = stepPuppetState(a, face(0.04), { jawOpen: 0.4 }, 1);
+      b = stepPuppetState(b, face(0.04), { jawOpen: 0.4 }, 1, 1, defaultProfile());
+    }
+    expect(b.jaw).toBeCloseTo(a.jaw, 6);
+  });
+  it('jaw strength 0 keeps the puppet jaw shut', () => {
+    const p = setParam(defaultProfile(), 'jaw', 0, 'strength', 0);
+    let s = INITIAL_PUPPET_STATE;
+    for (let i = 0; i < 10; i++) s = stepPuppetState(s, face(0.04), { jawOpen: 0.6 }, 1, 1, p);
+    expect(s.jaw).toBe(0);
+  });
+});
+
+describe('boostMouth', () => {
+  it('returns the same landmarks when there is no smile or frown', () => {
+    const lm = face();
+    expect(boostMouth(lm, INITIAL_PUPPET_STATE, 1)).toBe(lm);
+  });
+  it('a smile lifts the corners toward the forehead and widens them, without touching the input', () => {
+    const lm = face();
+    const out = boostMouth(lm, { ...INITIAL_PUPPET_STATE, smile: [1, 1] }, 1);
+    expect(out[61].y).toBeLessThan(0.6);
+    expect(out[291].y).toBeLessThan(0.6);
+    expect(out[61].x).toBeLessThan(0.4);
+    expect(out[291].x).toBeGreaterThan(0.6);
+    expect(lm[61]).toEqual({ x: 0.4, y: 0.6, z: 0 });
+  });
+  it('a frown pulls the corners down', () => {
+    const out = boostMouth(face(), { ...INITIAL_PUPPET_STATE, frown: [1, 1] }, 1);
+    expect(out[61].y).toBeGreaterThan(0.6);
+    expect(out[291].y).toBeGreaterThan(0.6);
   });
 });

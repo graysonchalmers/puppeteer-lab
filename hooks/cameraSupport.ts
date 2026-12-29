@@ -21,15 +21,5 @@ export function describeCameraError(err: unknown): string {
   return issueSentence(buildCameraIssue(classifyCameraError(err)));
 }
 
-/** Try the GPU delegate, then the CPU one. If both fail the CPU error is what the caller sees. */
-export async function createWithDelegateFallback<T>(
-  create: (delegate: Delegate) => Promise<T>,
-  onFallback?: (gpuError: unknown) => void
-): Promise<{ value: T; delegate: Delegate }> {
-  try {
-    return { value: await create('GPU'), delegate: 'GPU' };
-  } catch (gpuError) {
-    onFallback?.(gpuError);
-    return { value: await create('CPU'), delegate: 'CPU' };
-  }
-}
+/** Moved to landmarkers.ts (worker-safe); re-exported so existing imports keep working. */
+export { createWithDelegateFallback } from './landmarkers';

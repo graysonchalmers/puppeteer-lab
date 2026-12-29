@@ -29,6 +29,11 @@ export interface BuildFrameOptions {
   smoothingAlpha: number;
   /** Stateful One Euro bank for face landmarks, owned by useTracker. Absent = raw. */
   faceFilter?: OneEuroBank;
+  /**
+   * One Euro banks for the hands, one per side, owned by useTracker. When present they replace the lerp
+   * (smoothingAlpha then only matters at 1.0 = RAW, which bypasses them). Absent = the old lerp.
+   */
+  handFilters?: { left: OneEuroBank; right: OneEuroBank };
 }
 
 // Wrist (0) to middle-finger-MCP (9) distance at a "neutral" hand distance
@@ -41,9 +46,19 @@ function buildTrackedHand(
   score: number,
   prevHand: TrackedHand | null,
   dtSeconds: number,
-  smoothingAlpha: number
+  smoothingAlpha: number,
+  now: number,
+  filter?: OneEuroBank
 ): TrackedHand {
-  const landmarks = smoothLandmarks(prevHand?.landmarks ?? null, rawLandmarks, smoothingAlpha) as Landmark[];
+  let landmarks: Landmark[];
+  if (filter && smoothingAlpha < 1) {
+    // A hand that was absent last frame starts fresh at its own position (no swoop from where it left).
+    if (!prevHand) filter.reset();
+    landmarks = filter.filter(rawLandmarks, now);
+  } else {
+    if (filter) filter.reset(); // RAW: keep the bank clean so turning smoothing back on does not swoop
+    landmarks = smoothLandmarks(prevHand?.landmarks ?? null, rawLandmarks, smoothingAlpha) as Landmark[];
+  }
 
   const wrist = landmarks[0];
   const midMcp = landmarks[9];
@@ -113,7 +128,8 @@ export function buildFrame(
   for (const h of resolved.hands) {
     const side: 'left' | 'right' = h.isRight ? 'right' : 'left';
     const prevHand = prevFrame ? (side === 'right' ? prevFrame.right : prevFrame.left) : null;
-    const trackedHand = buildTrackedHand(side, h.landmarks, h.score, prevHand, dtSeconds, options.smoothingAlpha);
+    const filter = options.handFilters?.[side];
+    const trackedHand = buildTrackedHand(side, h.landmarks, h.score, prevHand, dtSeconds, options.smoothingAlpha, now, filter);
     hands.push(trackedHand);
     if (side === 'right') right = trackedHand;
     else left = trackedHand;

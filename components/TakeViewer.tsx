@@ -12,6 +12,15 @@ import { takeShape, TakeShape } from './shared/takeShape';
 import { findFrameIndex } from '../hooks/useRecorder';
 import { drawPuppet, disposePuppet } from './face/FaceMeshRenderer';
 import { INITIAL_PUPPET_STATE, stepPuppetState } from './face/puppetState';
+import { defaultProfile, parseTuningStore, TUNING_STORAGE_KEY, TuningProfile } from './face/shapeTuning';
+
+/** This browser's active Shape Tuning profile (Face Puppet), or the defaults on a device that never tuned. */
+function savedProfile(): TuningProfile {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(TUNING_STORAGE_KEY); } catch { /* storage blocked */ }
+  const store = parseTuningStore(raw, () => defaultProfile());
+  return store.profiles.find((p) => p.name === store.active) ?? store.profiles[0];
+}
 import PlaybackOptions from './PlaybackOptions';
 import { useCleanedFrames, useCleanupPrefs } from '../hooks/useCleanedFrames';
 import { FRONT_VIEW, OrbitView } from './face/orbitState';
@@ -54,6 +63,7 @@ const Player: React.FC<{ id: string; take: Loaded }> = ({ id, take }) => {
   const startRef = useRef(0); // performance.now() at take time 0 while playing
   const pausedAtRef = useRef(0);
   const stateRef = useRef(INITIAL_PUPPET_STATE);
+  const [tuning] = useState(savedProfile);
   const [prefs, setPrefs] = useCleanupPrefs();
   const cleaned = useCleanedFrames(take.frames, '', prefs.enabled, prefs.strength);
   const framesRef = useRef(take.frames);
@@ -105,7 +115,7 @@ const Player: React.FC<{ id: string; take: Loaded }> = ({ id, take }) => {
       const frames = framesRef.current;
       const idx = findFrameIndex(frames, t);
       const frame = frames[idx];
-      stateRef.current = stepPuppetState(stateRef.current, frame.faceLandmarks, frame.blendshapes || {}, take.aspect, 1);
+      stateRef.current = stepPuppetState(stateRef.current, frame.faceLandmarks, frame.blendshapes || {}, take.aspect, 1, tuning);
       const orbiting = orbitOnRef.current;
       drawPuppet(ctx, { face: frame.faceLandmarks ?? null, hands: frame.landmarks ?? [], state: stateRef.current, handR: orbiting ? depthRef.current.handR[idx] : undefined }, canvas.width, canvas.height, {
         showGazeRays: false, showMocapDots: false, videoAspect: take.aspect,

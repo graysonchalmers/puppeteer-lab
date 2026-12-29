@@ -11,6 +11,7 @@
  */
 import { Landmark } from '../shared/trackerTypes';
 import { mouthOpenRatio, nextMouthOpen } from './mouthState';
+import { TuningProfile, ShapeId, BlendSide, readShape, remap, tuneParams } from './shapeTuning';
 import {
   LEFT_EYEBROW, RIGHT_EYEBROW, LEFT_EYE_LID_PAIRS, RIGHT_EYE_LID_PAIRS,
   LEFT_EYE_CONTOUR, RIGHT_EYE_CONTOUR,
@@ -26,10 +27,14 @@ export interface PuppetState {
   blinks: [number, number];
   /** Snapped shut (hysteresis on the boosted closure). */
   lidsShut: [boolean, boolean];
+  /** Smoothed tuned smile per side, 0..2 (0 without a tuning profile). */
+  smile: [number, number];
+  /** Smoothed tuned frown per side, 0..2 (0 without a tuning profile). */
+  frown: [number, number];
 }
 
 export const INITIAL_PUPPET_STATE: PuppetState = {
-  mouthOpen: false, jaw: 0, brows: [0, 0], blinks: [0, 0], lidsShut: [false, false],
+  mouthOpen: false, jaw: 0, brows: [0, 0], blinks: [0, 0], lidsShut: [false, false], smile: [0, 0], frown: [0, 0],
 };
 
 // Teeth part continuously: boosted jaw at JAW_REST = touching, JAW_FULL = fully apart.
@@ -49,9 +54,13 @@ const JAW_ALPHA = 0.6;   // faster: speech moves quickly
  * brow until this was flipped). Applies to brows AND blinks (eyeBlinkLeft/Right). */
 export const BLENDSHAPE_SIDES_SWAPPED = true;
 
+/** Blendshape side name for each puppet side (index 0 = LEFT_EYEBROW / landmark 61 side). */
+export const PUPPET_SIDES: readonly [BlendSide, BlendSide] = BLENDSHAPE_SIDES_SWAPPED ? ['Left', 'Right'] : ['Right', 'Left'];
+const MOUTH_ALPHA = 0.5;
+
 type Blend = Record<string, number> | undefined;
 
-export function browLift(bs: Blend, side: 'Left' | 'Right'): number {
+export function browLift(bs: Blend, side: BlendSide): number {
   if (!bs) return 0;
   const g = (k: string) => bs[k] ?? 0;
   const up = 0.5 * g('browInnerUp') + 0.5 * g(`browOuterUp${side}`);
@@ -89,31 +98,41 @@ export function stepPuppetState(
   lm: Landmark[] | null | undefined,
   bs: Blend,
   videoAspect: number,
-  blinkBoost = 0.5
+  blinkBoost = 0.5,
+  tuning?: TuningProfile | null
 ): PuppetState {
   if (!lm) return prev;
   const ratio = mouthOpenRatio(lm, videoAspect);
   const mouthOpen = nextMouthOpen(prev.mouthOpen, ratio, bs?.jawOpen);
+  // With a profile, every shape goes through floor/ceiling/curve/strength (shapeTuning.ts).
+  const tune = (id: ShapeId, s: 0 | 1, raw: number) => (tuning ? remap(raw, tuneParams(tuning.shapes[id], s)) : raw);
   // No blendshapes (old takes): estimate the jaw from the lip gap.
-  const jaw = bs?.jawOpen ?? Math.max(0, Math.min(1, (ratio - 0.05) * 1.5));
-  const [a, b] = BLENDSHAPE_SIDES_SWAPPED ? ['Left', 'Right'] as const : ['Right', 'Left'] as const;
+  const jaw = tune('jaw', 0, bs?.jawOpen ?? Math.max(0, Math.min(1, (ratio - 0.05) * 1.5)));
+  const [a, b] = PUPPET_SIDES;
   const ema = (p: number, t: number, k = BROW_ALPHA) => p + (t - p) * k;
-  const rawBlink = (side: 'Left' | 'Right', contour: readonly number[]) =>
+  const brow = (side: BlendSide, s: 0 | 1) =>
+    tuning ? tune('browUp', s, readShape(bs, 'browUp', side) ?? 0) - tune('browDown', s, readShape(bs, 'browDown', side) ?? 0) : browLift(bs, side);
+  const rawBlink = (side: BlendSide, contour: readonly number[]) =>
     bs && bs[`eyeBlink${side}`] !== undefined ? bs[`eyeBlink${side}`] : apertureBlink(lm, contour, videoAspect);
   const blinks: [number, number] = [
-    ema(prev.blinks[0], rawBlink(a, LEFT_EYE_CONTOUR), BLINK_ALPHA),
-    ema(prev.blinks[1], rawBlink(b, RIGHT_EYE_CONTOUR), BLINK_ALPHA),
+    ema(prev.blinks[0], tune('blink', 0, rawBlink(a, LEFT_EYE_CONTOUR)), BLINK_ALPHA),
+    ema(prev.blinks[1], tune('blink', 1, rawBlink(b, RIGHT_EYE_CONTOUR)), BLINK_ALPHA),
   ];
   const shut = (s: 0 | 1): boolean => {
     const c = boostedBlink(blinks[s], blinkBoost);
     return prev.lidsShut[s] ? c >= BLINK_SNAP_OPEN : c > BLINK_SNAP_CLOSE;
   };
+  // Smile and frown only drive the puppet through a profile (before tuning they were not read at all).
+  const mouth = (id: 'smile' | 'frown', s: 0 | 1, side: BlendSide) =>
+    ema(prev[id][s], tuning ? tune(id, s, readShape(bs, id, side) ?? 0) : 0, MOUTH_ALPHA);
   return {
     mouthOpen,
     jaw: ema(prev.jaw, jaw, JAW_ALPHA),
-    brows: [ema(prev.brows[0], browLift(bs, a)), ema(prev.brows[1], browLift(bs, b))],
+    brows: [ema(prev.brows[0], brow(a, 0)), ema(prev.brows[1], brow(b, 1))],
     blinks,
     lidsShut: [shut(0), shut(1)],
+    smile: [mouth('smile', 0, a), mouth('smile', 1, b)],
+    frown: [mouth('frown', 0, a), mouth('frown', 1, b)],
   };
 }
 
@@ -214,6 +233,51 @@ export function boostBlink(lm: Landmark[], state: PuppetState, blinkBoost: numbe
       const mx = L.x + (U.x - L.x) * LID_MEET, my = L.y + (U.y - L.y) * LID_MEET, mz = L.z + (U.z - L.z) * LID_MEET;
       out[u] = { ...U, x: U.x + (mx - U.x) * k, y: U.y + (my - U.y) * k, z: U.z + (mz - U.z) * k };
       out[l] = { ...L, x: L.x + (mx - L.x) * k, y: L.y + (my - L.y) * k, z: L.z + (mz - L.z) * k };
+    }
+  });
+  return out;
+}
+
+/** Full smile (tuned 1) lifts each mouth corner this share of the face height... */
+export const SMILE_UP_MAX = 0.045;
+/** ...and widens it this share outward, away from the mouth's middle. */
+export const SMILE_OUT_MAX = 0.03;
+/** Full frown (tuned 1) drops each mouth corner this share of the face height. */
+export const FROWN_DOWN_MAX = 0.035;
+
+// Mouth corners (outer 61/291, inner 78/308) ride fully; the lips next to them less, then less again.
+const MOUTH_CORNERS: readonly (readonly [number, number])[][] = [
+  [[61, 1], [78, 1], [185, 0.55], [146, 0.55], [191, 0.55], [95, 0.55], [40, 0.25], [91, 0.25], [80, 0.25], [88, 0.25]],
+  [[291, 1], [308, 1], [409, 0.55], [375, 0.55], [415, 0.55], [324, 0.55], [270, 0.25], [321, 0.25], [310, 0.25], [318, 0.25]],
+];
+
+/**
+ * Copy of `lm` with each mouth corner moved by the tuned smile (up and out) and frown (down),
+ * on top of where the tracker put it. Returns `lm` itself when both are 0. Never mutates `lm`.
+ */
+export function boostMouth(lm: Landmark[], state: PuppetState, videoAspect: number): Landmark[] {
+  const sm = state.smile ?? [0, 0], fr = state.frown ?? [0, 0];
+  if (sm[0] <= 0 && sm[1] <= 0 && fr[0] <= 0 && fr[1] <= 0) return lm;
+  const ax = faceAxis(lm, videoAspect);
+  if (!ax || !lm[61] || !lm[291]) return lm;
+  const up = Math.hypot(ax.ux, ax.uy);
+  const ux = ax.ux / up, uy = ax.uy / up; // unit up, height units
+  const midX = ((lm[61].x + lm[291].x) / 2) * videoAspect, midY = (lm[61].y + lm[291].y) / 2;
+  const out = lm.slice();
+  MOUTH_CORNERS.forEach((pts, s) => {
+    const c = lm[s === 0 ? 61 : 291];
+    let ox = c.x * videoAspect - midX, oy = c.y - midY;
+    const ol = Math.hypot(ox, oy);
+    if (ol < 1e-6) return;
+    ox /= ol; oy /= ol;
+    const lift = sm[s] * SMILE_UP_MAX - fr[s] * FROWN_DOWN_MAX;
+    const wide = sm[s] * SMILE_OUT_MAX;
+    if (lift === 0 && wide === 0) return;
+    for (const [i, w] of pts) {
+      const p = lm[i];
+      if (!p) continue;
+      const dx = (ux * lift + ox * wide) * w, dy = (uy * lift + oy * wide) * w;
+      out[i] = { ...p, x: p.x + dx / videoAspect, y: p.y + dy };
     }
   });
   return out;
