@@ -9,6 +9,7 @@ import { Canvas } from '@react-three/fiber';
 import { GameStatus, NoteData } from '../types';
 import { DEMO_CHART, SONG_URL } from '../constants';
 import { useMediaPipe } from '../hooks/useMediaPipe';
+import { COLORS } from '../types';
 import GameScene from './GameScene';
 import WebcamPreview from './WebcamPreview';
 import { Play, RefreshCw, VideoOff, Hand, Sparkles, ArrowLeft } from 'lucide-react';
@@ -110,17 +111,17 @@ const RhythmGame: React.FC<RhythmGameProps> = ({ onBack }) => {
   }, [isCameraReady, gameStatus]);
 
   return (
-    <div className="relative w-full h-full bg-black overflow-hidden font-sans">
+    <div className="relative w-full h-full bg-canvas overflow-hidden font-sans">
       
       {/* Navigation Header */}
       <div className="absolute top-4 left-4 z-50 flex items-center gap-3">
           <button 
-            onClick={onBack}
-            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-lg border border-white/15 transition-all text-xs font-mono text-white cursor-pointer backdrop-blur-md"
+            onClick={onBack} title="All demos" data-testid="back"
+            className="flex items-center gap-2 bg-raised hover:bg-hover px-3.5 py-1.5 rounded-lg border border-line transition-colors text-xs text-ink cursor-pointer"
           >
-              <ArrowLeft size={14} /> Hub
+              <ArrowLeft size={16} /> Demos
           </button>
-          <span className="text-xs font-mono tracking-wider text-gray-300 border-l border-white/15 pl-3">
+          <span className="text-xs text-muted border-l border-line pl-3">
             Tempo Strike
           </span>
       </div>
@@ -161,30 +162,30 @@ const RhythmGame: React.FC<RhythmGameProps> = ({ onBack }) => {
       <div className="absolute inset-0 pointer-events-none flex flex-col justify-between p-6 z-10">
           
           {/* HUD (Top) */}
-          <div className="flex justify-between items-start text-white w-full mt-12 md:mt-0">
+          <div className="flex justify-between items-start text-ink w-full mt-12">
              {/* Health Bar */}
              <div className="w-1/3 max-w-xs">
-                 <div className="h-4 bg-gray-800 rounded-full overflow-hidden border-2 border-gray-700">
+                 <div className="h-4 bg-hover rounded-full overflow-hidden border border-line">
                      <div 
-                        className={`h-full transition-all duration-300 ease-out ${health > 50 ? 'bg-green-500' : health > 20 ? 'bg-yellow-500' : 'bg-red-600'}`}
+                        className={`h-full transition-colors duration-300 ease-out ${health > 50 ? 'bg-ok' : health > 20 ? 'bg-warn' : 'bg-bad'}`}
                         style={{ width: `${health}%` }}
                      />
                  </div>
-                 <p className="text-xs mt-1 opacity-70">System Integrity</p>
+                 <p className="text-xs mt-1 opacity-70">Health</p>
              </div>
 
              {/* Score & Combo */}
              <div className="text-center">
-                 <h1 className="text-5xl font-bold tracking-wider drop-shadow-[0_0_10px_rgba(59,130,246,0.8)]">
+                 <h1 className="text-3xl font-semibold">
                      {score.toLocaleString()}
                  </h1>
                  <div className="mt-2 flex flex-col items-center">
-                     <p className={`text-2xl font-bold ${combo > 10 ? 'text-blue-400 scale-110' : 'text-gray-300'} transition-all`}>
-                         {combo}x COMBO
+                     <p className={`text-2xl font-semibold ${combo > 10 ? 'text-accent' : 'text-muted'} transition-colors`}>
+                         {combo}x combo
                      </p>
                      {multiplier > 1 && (
-                         <span className="text-sm px-2 py-1 bg-blue-900 rounded-full mt-1 animate-pulse">
-                             {multiplier}x Multiplier!
+                         <span className="text-sm px-2 py-1 bg-raised rounded-full mt-1">
+                             {multiplier}x score
                          </span>
                      )}
                  </div>
@@ -197,55 +198,57 @@ const RhythmGame: React.FC<RhythmGameProps> = ({ onBack }) => {
           <div className="absolute inset-0 flex items-center justify-center pointer-events-auto">
               
               {gameStatus === GameStatus.LOADING && (
-                  <div className="bg-black/80 p-10 rounded-2xl flex flex-col items-center border border-blue-900/50 backdrop-blur-md">
-                      <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-blue-500 mb-6"></div>
-                      <h2 className="text-2xl text-white font-bold mb-2">Initializing System</h2>
-                      <p className="text-blue-300">{!isCameraReady ? "Waiting for camera..." : "Loading assets..."}</p>
-                      {cameraError && <p className="text-red-500 mt-4 max-w-xs text-center">{cameraError}</p>}
+                  <div className="bg-canvas p-8 rounded-xl flex flex-col items-center border border-line">
+                      <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-strong mb-6"></div>
+                      <h2 className="text-2xl text-ink font-semibold mb-2">Starting the game</h2>
+                      <p className="text-muted">{!isCameraReady ? "Waiting for camera..." : "Loading assets..."}</p>
+                      {cameraError && <p className="text-bad mt-4 max-w-xs text-center">{cameraError}</p>}
                   </div>
               )}
 
               {gameStatus === GameStatus.IDLE && (
-                  <div className="bg-black/80 p-12 rounded-3xl text-center border-2 border-blue-500/30 backdrop-blur-xl max-w-lg">
+                  <div className="bg-canvas p-8 rounded-xl text-center border border-line max-w-lg">
                       <div className="mb-6 flex justify-center">
-                         <Sparkles className="w-16 h-16 text-blue-400" />
+                         <Sparkles className="w-10 h-10 text-accent" />
                       </div>
-                      <h1 className="text-7xl font-black text-white mb-6 tracking-tighter italic drop-shadow-[0_0_30px_rgba(59,130,246,0.6)]">
-                          TEMPO <span className="text-blue-500">STRIKE</span>
+                      <h1 className="text-3xl font-semibold text-ink mb-6">
+                          Tempo Strike
                       </h1>
-                      <div className="space-y-4 text-gray-300 mb-8">
+                      <div className="space-y-4 text-muted mb-8">
                           <p className="flex items-center justify-center gap-2">
-                              <Hand className="w-5 h-5 text-blue-400" /> 
+                              <Hand className="w-5 h-5 text-muted" /> 
                               <span>Stand back so your hands are visible.</span>
                           </p>
-                          <p>Use your <span className="text-red-500 font-bold">LEFT</span> and <span className="text-blue-500 font-bold">RIGHT</span> hands.</p>
-                          <p>Slash the <span className="text-white font-bold">Sparks</span> to the beat!</p>
+                          <p>Use your <span style={{ color: COLORS.left }} className="font-semibold">left</span> and <span style={{ color: COLORS.right }} className="font-semibold">right</span> hands.</p>
+                          <p>Slash the sparks to the beat.</p>
                       </div>
 
                       {!isCameraReady ? (
-                           <div className="flex items-center justify-center text-red-400 gap-2 bg-red-900/20 p-4 rounded-lg">
+                           <div className="flex items-center justify-center text-bad gap-2 bg-raised p-4 rounded-lg">
                                <VideoOff /> Camera not ready yet.
                            </div>
                       ) : (
                           <button 
+                              title="Start the song"
                               onClick={startGame}
-                              className="bg-blue-600 hover:bg-blue-500 text-white text-xl font-bold py-4 px-12 rounded-full transition-all transform hover:scale-105 hover:shadow-[0_0_30px_rgba(59,130,246,0.6)] flex items-center justify-center mx-auto gap-3"
+                              className="bg-accent text-accentink text-sm font-semibold py-2.5 px-6 rounded-md transition-colors flex items-center justify-center mx-auto gap-3"
                           >
-                              <Play fill="currentColor" /> START GAME
+                              <Play fill="currentColor" /> Start
                           </button>
                       )}
                   </div>
               )}
 
               {(gameStatus === GameStatus.GAME_OVER || gameStatus === GameStatus.VICTORY) && (
-                  <div className="bg-black/90 p-12 rounded-3xl text-center border-2 border-white/10 backdrop-blur-xl">
-                      <h2 className={`text-6xl font-bold mb-4 ${gameStatus === GameStatus.VICTORY ? 'text-green-400' : 'text-red-500'}`}>
-                          {gameStatus === GameStatus.VICTORY ? "SEQUENCE COMPLETE" : "SYSTEM FAILURE"}
+                  <div className="bg-canvas p-8 rounded-xl text-center border border-line">
+                      <h2 className={`text-3xl font-semibold mb-4 ${gameStatus === GameStatus.VICTORY ? 'text-ink' : 'text-ink'}`}>
+                          {gameStatus === GameStatus.VICTORY ? "Song complete" : "Out of health"}
                       </h2>
-                      <p className="text-white text-3xl mb-8">Final Score: {score.toLocaleString()}</p>
+                      <p className="text-ink text-base mb-8">Final Score: {score.toLocaleString()}</p>
                       <button 
+                          title="Back to the start"
                           onClick={() => setGameStatus(GameStatus.IDLE)}
-                          className="bg-white/10 hover:bg-white/20 text-white text-xl py-3 px-8 rounded-full flex items-center justify-center mx-auto gap-2 transition-colors"
+                          className="bg-raised hover:bg-hover text-ink text-sm py-2.5 px-6 rounded-md flex items-center justify-center mx-auto gap-2 transition-colors"
                       >
                           <RefreshCw /> Play Again
                       </button>

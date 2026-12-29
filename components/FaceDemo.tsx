@@ -5,7 +5,7 @@
 */
 
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-import { User, Eye, Smile, ScanFace, Video, VideoOff, Maximize2, Minimize2, X } from 'lucide-react';
+import { User, Eye, Smile, ScanFace, Video, VideoOff, Maximize2, Minimize2, X, Grip, PictureInPicture2, Activity } from 'lucide-react';
 import { useTracker } from '../hooks/useTracker';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { PermState, planStart, readPermissions } from '../hooks/cameraAccess';
@@ -172,7 +172,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
   const renderFpsRef = useRef(0);
 
   const debug = useMemo(() => new URLSearchParams(window.location.search).has('debug'), []);
-  const [showDebug, setShowDebug] = useState<boolean>(debug); // the INPUT CAM stats overlay; ?debug starts it on
+  const [showDebug, setShowDebug] = useState<boolean>(debug); // the Camera stats overlay; ?debug starts it on
   const debugLine = useCallback(() => {
     const v = videoRef.current;
     return [
@@ -322,7 +322,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                   ctx.fillStyle = '#4B5563';
                   ctx.font = '12px monospace';
                   ctx.textAlign = 'center';
-                  ctx.fillText('WAITING FOR A FACE...', w / 2, h / 2);
+                  ctx.fillText('Waiting for a face', w / 2, h / 2);
               }
 
               // Update React UI state
@@ -412,37 +412,29 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
   };
 
   // Display toggles: header on desktop, inside the Controls drawer on phones.
+  const lockedTip = exportState ? 'Locked while exporting (the export uses the value from its start)' : undefined;
+  const toggles = [
+    { name: 'Gaze rays', tip: lockedTip ?? 'Gaze rays: show where the eyes look', on: showGazeRays, set: setShowGazeRays, locked: exportState !== null, icon: <Eye size={16} strokeWidth={1.5} /> },
+    { name: 'Mocap dots', tip: lockedTip ?? 'Mocap dots: show the tracked points', on: showMocapDots, set: setShowMocapDots, locked: exportState !== null, icon: <Grip size={16} strokeWidth={1.5} /> },
+    { name: 'Camera view', tip: 'Camera view: the small picture of you', on: showPip, set: setShowPip, locked: false, icon: <PictureInPicture2 size={16} strokeWidth={1.5} /> },
+    { name: 'Tracker numbers', tip: 'Tracker numbers on the camera view: frame rates, model times, a graph of recent ticks', on: showDebug, set: setShowDebug, locked: false, icon: <Activity size={16} strokeWidth={1.5} /> },
+  ];
   const displayToggles = (
-         <div className="flex items-center gap-2 pointer-events-auto bg-[#111317]/80 backdrop-blur-md border border-white/10 px-2 py-1 rounded-lg text-[11px] font-mono">
-             <button
-                 onClick={() => setShowGazeRays(!showGazeRays)}
-                 disabled={exportState !== null}
-                 title={exportState ? 'Locked while exporting (the export uses the value from its start)' : undefined}
-                 className={`min-h-[44px] px-3 md:min-h-0 md:px-2 md:py-0.5 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showGazeRays ? 'bg-white/15 text-white font-semibold' : 'text-gray-400 hover:text-white'}`}
-             >
-                 GAZE RAYS
-             </button>
-             <button
-                 onClick={() => setShowMocapDots(!showMocapDots)}
-                 disabled={exportState !== null}
-                 title={exportState ? 'Locked while exporting (the export uses the value from its start)' : undefined}
-                 className={`min-h-[44px] px-3 md:min-h-0 md:px-2 md:py-0.5 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${showMocapDots ? 'bg-white/15 text-white font-semibold' : 'text-gray-400 hover:text-white'}`}
-             >
-                 MOCAP DOTS
-             </button>
-             <button
-                 onClick={() => setShowPip(!showPip)}
-                 className={`min-h-[44px] px-3 md:min-h-0 md:px-2 md:py-0.5 rounded transition-colors ${showPip ? 'bg-white/15 text-white font-semibold' : 'text-gray-400 hover:text-white'}`}
-             >
-                 CAMERA PIP
-             </button>
-             <button
-                 onClick={() => setShowDebug(!showDebug)}
-                 title="Live tracker numbers on the camera view: frame rates, hand and face model times, a graph of recent ticks"
-                 className={`min-h-[44px] px-3 md:min-h-0 md:px-2 md:py-0.5 rounded transition-colors ${showDebug ? 'bg-white/15 text-white font-semibold' : 'text-gray-400 hover:text-white'}`}
-             >
-                 DEBUG
-             </button>
+         <div className="flex items-center gap-0.5 pointer-events-auto bg-raised border border-line p-1 rounded-xl w-fit">
+             {toggles.map((t) => (
+                 <button
+                     key={t.name}
+                     type="button"
+                     aria-label={t.name}
+                     aria-pressed={t.on}
+                     title={t.tip}
+                     disabled={t.locked}
+                     onClick={() => t.set(!t.on)}
+                     className={`w-11 h-11 md:w-8 md:h-8 flex items-center justify-center rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${t.on ? 'bg-wash text-accent' : 'text-muted hover:text-ink hover:bg-hover'}`}
+                 >
+                     {t.icon}
+                 </button>
+             ))}
          </div>
   );
 
@@ -502,14 +494,11 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
   };
 
   return (
-    <div className="relative w-full h-full bg-[#090A0C] flex flex-col md:flex-row select-none">
+    <div className="relative w-full h-full bg-canvas flex flex-col md:flex-row select-none">
        {/* Top Header */}
-       <div className="absolute top-0 left-0 z-50 p-3 md:p-4 w-full flex justify-between items-center bg-gradient-to-b from-[#090A0C]/90 to-transparent pointer-events-none">
+       <div className="absolute top-0 left-0 z-50 p-3 md:p-4 w-full md:w-[calc(100%-20rem)] flex justify-between items-center pointer-events-none">
          <div className="flex items-center gap-3 pointer-events-auto">
            <DemoSwitcher current="face" isPhone={isPhone} onSelect={onSelectMode} />
-           <span className="hidden md:inline text-xs font-mono tracking-wider text-gray-300 border-l border-white/15 pl-3">
-             Face Puppet &amp; Expressions
-           </span>
          </div>
 
          {/* Puppet Display Toggles */}
@@ -517,12 +506,12 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
       </div>
 
       {/* Main Canvas View */}
-      <div className="flex-1 min-h-0 mb-28 md:mb-0 relative bg-[#090A0C] flex items-center justify-center overflow-hidden">
+      <div className="flex-1 min-h-0 mb-28 md:mb-0 relative bg-canvas flex items-center justify-center overflow-hidden">
           {started && status === 'starting' && !recorder.isPlaying && (
-              <div data-testid="camera-starting" className="text-white/70 animate-pulse flex flex-col items-center px-6 text-center">
-                  <ScanFace size={40} className="mb-3 text-[#EE3B2B]" />
-                  <p className="font-mono text-xs tracking-wider">STARTING CAMERA...</p>
-                  <p className="font-mono text-[10px] text-gray-500 mt-2">If your browser asks, choose Allow.</p>
+              <div data-testid="camera-starting" className="text-ink animate-pulse flex flex-col items-center px-6 text-center">
+                  <ScanFace size={40} className="mb-3 text-muted" />
+                  <p className="text-xs">Starting the camera</p>
+                  <p className="text-[11px] text-subtle mt-2">If your browser asks, choose Allow.</p>
               </div>
           )}
           {!started && perms !== null && !recorder.isPlaying && (
@@ -531,13 +520,13 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
           {cameraIssue && <IssueCard issue={cameraIssue} onRetry={retry} onSkipMic={() => { setMicWanted(false); skipMic(); }} />}
           {status === 'lost' && <LostCard onResume={retry} wasRecording={takeCut} />}
           {error && !cameraIssue && (
-              <div className="absolute inset-x-4 top-20 md:top-16 z-40 mx-auto max-w-md pointer-events-auto flex flex-col items-center gap-3 bg-[#111317]/95 border border-[#EE3B2B]/40 rounded-lg p-4 text-center">
-                  <p className="text-[#EE3B2B] font-mono text-xs leading-relaxed">{error}</p>
-                  <button onClick={retry} className="min-h-[44px] px-6 rounded-lg bg-[#EE3B2B] text-white font-mono text-xs font-bold">Retry</button>
+              <div className="absolute inset-x-4 top-20 md:top-16 z-40 mx-auto max-w-md pointer-events-auto flex flex-col items-center gap-3 bg-raised border border-accent rounded-lg p-4 text-center">
+                  <p className="text-bad text-xs leading-relaxed">{error}</p>
+                  <button title="Try the camera again" onClick={retry} className="min-h-[44px] px-6 rounded-lg bg-accent text-accentink text-xs font-semibold">Retry</button>
               </div>
           )}
           {!error && !cameraIssue && delegate === 'CPU' && (
-              <p className="absolute top-14 left-1/2 -translate-x-1/2 z-30 font-mono text-[10px] text-amber-300/80 text-center px-4">
+              <p className="absolute top-14 left-1/2 -translate-x-1/2 z-30 text-[11px] text-warn text-center px-4">
                   Compatibility mode (CPU tracking): it may run slower.
               </p>
           )}
@@ -547,36 +536,36 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
           
           {/* Picture-in-Picture Webcam (Minimized to bottom corner) */}
           {showPip && started && !error && !cameraIssue && status !== 'lost' && (
-              <div className="absolute top-16 right-3 md:top-auto md:right-auto md:bottom-8 md:left-8 z-30 pointer-events-auto bg-[#111317]/90 border border-white/15 rounded-lg p-1.5 md:p-2 shadow-2xl backdrop-blur-md">
-                  <div className="hidden md:flex items-center justify-between text-[10px] font-mono text-gray-400 pb-1.5 mb-1 border-b border-white/10">
-                      <span className="flex items-center gap-1.5 text-white font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#EE3B2B] animate-pulse" />
-                          INPUT CAM
+              <div className="absolute top-16 right-3 md:top-auto md:right-auto md:bottom-8 md:left-8 z-30 pointer-events-auto bg-raised border border-line rounded-lg p-1.5 md:p-2">
+                  <div className="hidden md:flex items-center justify-between text-[11px] text-muted pb-1.5 mb-1 border-b border-line">
+                      <span className="flex items-center gap-1.5 text-ink font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-bad animate-pulse" />
+                          Camera
                       </span>
                       <button 
                           onClick={() => setShowPip(false)} 
-                          className="hover:text-white"
-                          title="Hide PIP"
+                          className="hover:text-ink"
+                          title="Hide the camera view"
                       >
                           <Minimize2 size={12} />
                       </button>
                   </div>
-                  <canvas ref={pipCanvasRef} className="rounded bg-black block" width={pipInitRef.current.w} height={pipInitRef.current.h} />
+                  <canvas ref={pipCanvasRef} className="rounded bg-canvas block" width={pipInitRef.current.w} height={pipInitRef.current.h} />
                   {showDebug && <TrackerDebug statsRef={statsRef} historyRef={historyRef} renderFpsRef={renderFpsRef} onPrediction={setPrediction} />}
               </div>
           )}
 
           {exportState && (
-              <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto max-w-[92vw] flex-wrap justify-center flex items-center gap-3 bg-[#111317]/95 border border-white/15 rounded-lg px-3 py-2 font-mono text-[11px] text-gray-200 shadow-2xl">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#EE3B2B] animate-pulse" />
+              <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto max-w-[92vw] flex-wrap justify-center flex items-center gap-3 bg-raised border border-line rounded-lg px-3 py-2 text-xs text-ink">
+                  <span className="w-1.5 h-1.5 rounded-full bg-bad animate-pulse" />
                   <span>
-                      RENDERING {exportState.kind === 'pack' ? 'PACK' : 'VIDEO'}{' '}
-                      <span className="tabular-nums text-white">{(exportState.ms / 1000).toFixed(1)}s / {(recorder.durationMs / 1000).toFixed(1)}s</span>
+                      Rendering the {exportState.kind === 'pack' ? 'pack' : 'video'}{' '}
+                      <span className="font-mono tabular-nums text-ink">{(exportState.ms / 1000).toFixed(1)}s / {(recorder.durationMs / 1000).toFixed(1)}s</span>
                   </span>
-                  <span className="text-gray-500">real time, keep this tab in front</span>
+                  <span className="text-subtle">Keep this tab in front</span>
                   <button
                       onClick={() => exportAbortRef.current?.abort()}
-                      className="px-2 py-0.5 rounded border border-white/20 hover:bg-white/10 text-white"
+                      className="px-2 py-0.5 rounded border border-strong hover:bg-hover text-ink"
                   >
                       Cancel
                   </button>
@@ -603,7 +592,7 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
       {/* Sidebar Controls (desktop side panel; phone bottom drawer) */}
       <div
           data-testid="controls-drawer"
-          className={`bg-[#0E1013] border-white/10 p-5 flex flex-col overflow-y-auto shadow-2xl font-mono
+          className={`bg-surface border-line p-5 flex flex-col overflow-y-auto
             fixed inset-x-0 bottom-28 z-40 max-h-[65dvh] rounded-t-xl border-t touch-pan-y overscroll-contain transition-transform duration-200
             ${controlsOpen ? 'translate-y-0' : 'translate-y-[130%] pointer-events-none'}
             md:static md:translate-y-0 md:pointer-events-auto md:w-80 md:max-h-none md:rounded-none md:border-t-0 md:border-l md:z-20`}
@@ -611,8 +600,8 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
           {isPhone && (
               <>
                   <div className="flex items-center justify-between mb-3">
-                      <span className="text-white font-bold text-xs tracking-wider">CONTROLS</span>
-                      <button aria-label="Close controls" onClick={() => setControlsOpen(false)} className="w-11 h-11 flex items-center justify-center text-gray-300">
+                      <span className="text-ink font-semibold text-xs">Controls</span>
+                      <button aria-label="Close controls" title="Close controls" onClick={() => setControlsOpen(false)} className="w-11 h-11 flex items-center justify-center text-muted">
                           <X size={18} />
                       </button>
                   </div>
@@ -622,22 +611,22 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                   </div>
               </>
           )}
-          <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
-              <span className="text-white font-bold text-xs tracking-wider flex items-center gap-2">
-                  <Smile size={15} className="text-white" /> EXPRESSIONS &amp; BLENDSHAPES
+          <div className="flex items-center justify-between mb-4 border-b border-line pb-3">
+              <span className="text-ink font-semibold text-xs flex items-center gap-2">
+                  <Smile size={15} className="text-ink" /> Expressions
               </span>
           </div>
 
           <div className="space-y-4">
-             <div className="bg-[#15171C] p-3 rounded border border-white/10 text-[10px] text-gray-400 leading-relaxed">
+             <div className="bg-raised p-3 rounded border border-line text-[11px] text-muted leading-relaxed">
                  Low-poly puppet driven by 478 face landmarks, 52 blendshapes, and both hands.
              </div>
 
              {/* Face Smoothing (One Euro minCutoff) */}
-             <div className="bg-[#111317] p-2.5 rounded border border-white/5">
-                 <div className="flex justify-between text-[11px] text-gray-300 mb-1.5">
-                     <span className="text-gray-400">Face Smoothing</span>
-                     <span className="text-white font-bold tabular-nums">{Math.round(faceSmoothing * 100)}%</span>
+             <div className="bg-raised p-2.5 rounded border border-line">
+                 <div className="flex justify-between text-xs text-muted mb-1.5">
+                     <span className="text-muted">Face smoothing</span>
+                     <span className="text-ink font-semibold font-mono tabular-nums">{Math.round(faceSmoothing * 100)}%</span>
                  </div>
                  <input
                      type="range"
@@ -646,11 +635,11 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                      step={0.05}
                      value={faceSmoothing}
                      onChange={(e) => setFaceSmoothing(parseFloat(e.target.value))}
-                     className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] pl-range"
+                     className="w-full pl-range"
                      title="Left: responsive, a little jitter. Right: calm, a little lag."
                  />
-                 <div className="flex justify-between text-[9px] text-gray-500 mt-1">
-                     <span>LIGHT</span><span>HEAVY</span>
+                 <div className="flex justify-between text-[11px] text-subtle mt-1">
+                     <span>Light</span><span>Heavy</span>
                  </div>
              </div>
 
@@ -665,10 +654,10 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
              />
 
              {/* Crease Angle (faceGeometry crease-angle normals) */}
-             <div className="bg-[#111317] p-2.5 rounded border border-white/5">
-                 <div className="flex justify-between text-[11px] text-gray-300 mb-1.5">
-                     <span className="text-gray-400">Crease Angle</span>
-                     <span className="text-white font-bold tabular-nums">{creaseAngle}°</span>
+             <div className="bg-raised p-2.5 rounded border border-line">
+                 <div className="flex justify-between text-xs text-muted mb-1.5">
+                     <span className="text-muted">Crease angle</span>
+                     <span className="text-ink font-semibold font-mono tabular-nums">{creaseAngle}°</span>
                  </div>
                  <input
                      type="range"
@@ -677,27 +666,29 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                      step={5}
                      value={creaseAngle}
                      onChange={(e) => setCreaseAngle(parseFloat(e.target.value))}
-                     className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] pl-range"
+                     className="w-full pl-range"
                      title="Edges sharper than this angle stay hard; softer ones are smoothed."
                  />
-                 <div className="flex justify-between text-[9px] text-gray-500 mt-1">
-                     <span>FACETED</span><span>SMOOTH</span>
+                 <div className="flex justify-between text-[11px] text-subtle mt-1">
+                     <span>Faceted</span><span>Smooth</span>
                  </div>
              </div>
 
              {/* Mesh detail (faceGeometry FACE_MESHES) */}
-             <div className="bg-[#111317] p-2.5 rounded border border-white/5">
-                 <div className="flex justify-between items-center text-[11px] text-gray-300">
-                     <span className="text-gray-400">Mesh</span>
+             <div className="bg-raised p-2.5 rounded border border-line">
+                 <div className="flex justify-between items-center text-xs text-muted">
+                     <span className="text-muted">Mesh</span>
                      <div className="flex gap-1">
                          {(['low', 'full'] as const).map((d) => (
                              <button
                                  key={d}
                                  type="button"
+                                 title={d === 'low' ? 'Fewer triangles, a more faceted puppet' : 'All triangles'}
+                                 aria-pressed={meshDetail === d}
                                  onClick={() => setMeshDetail(d)}
-                                 className={`px-3 min-h-[44px] min-w-[56px] md:px-2 md:py-0.5 md:min-h-0 md:min-w-0 rounded text-[10px] font-bold tracking-wider ${meshDetail === d ? 'bg-[#EE3B2B] text-white' : 'bg-[#22242B] text-gray-400'}`}
+                                 className={`px-3 min-h-[44px] min-w-[56px] md:px-2 md:py-0.5 md:min-h-0 md:min-w-0 rounded text-[11px] font-semibold ${meshDetail === d ? 'bg-accent text-accentink' : 'bg-hover text-muted'}`}
                              >
-                                 {d.toUpperCase()}
+                                 {d === 'low' ? 'Low' : 'Full'}
                              </button>
                          ))}
                      </div>
@@ -712,14 +703,14 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
                      const isActive = value > 0.35;
                      
                      return (
-                         <div key={shape.key} className="bg-[#111317] p-2 rounded border border-white/5">
-                             <div className="flex justify-between text-[11px] text-gray-300 mb-1">
-                                 <span className={isActive ? 'text-white font-bold' : 'text-gray-400'}>{shape.label}</span>
-                                 <span className={isActive ? 'text-[#EE3B2B] font-bold' : 'text-gray-400'}>{percent}%</span>
+                         <div key={shape.key} className="bg-raised p-2 rounded border border-line">
+                             <div className="flex justify-between text-xs text-muted mb-1">
+                                 <span className={isActive ? 'text-ink font-semibold' : 'text-muted'}>{shape.label}</span>
+                                 <span className={isActive ? 'text-accent font-semibold' : 'text-muted'}>{percent}%</span>
                              </div>
-                             <div className="w-full h-1.5 bg-[#22242B] rounded-full overflow-hidden">
+                             <div className="w-full h-1.5 bg-hover rounded-full overflow-hidden">
                                  <div 
-                                    className={`h-full transition-all duration-75 ${isActive ? 'bg-[#EE3B2B]' : 'bg-white/70'}`}
+                                    className={`h-full transition-colors duration-75 ${isActive ? 'bg-accent' : 'bg-muted'}`}
                                     style={{ width: `${percent}%` }} 
                                  />
                              </div>
@@ -729,19 +720,19 @@ const FaceDemo: React.FC<FaceDemoProps> = ({ onSelectMode }) => {
              </div>
 
              {/* Head Pose & Orientation Readout */}
-             <div className="mt-auto pt-4 border-t border-white/10">
-                 <div className="text-[10px] uppercase text-gray-400 font-bold mb-2">Orientation Matrix</div>
-                 <div className="grid grid-cols-2 gap-2 text-[10px] text-gray-300">
-                     <div className="bg-[#111317] p-2 rounded border border-white/5">
-                         <div className="text-gray-500 text-[9px]">GAZE YAW</div>
-                         <div className="text-white font-bold mt-0.5">
-                             {(blendshapes['eyeLookOutRight'] || 0) > 0.4 ? "RIGHT" : (blendshapes['eyeLookInRight'] || 0) > 0.4 ? "LEFT" : "FORWARD"}
+             <div className="mt-auto pt-4 border-t border-line">
+                 <div className="text-[11px] text-muted font-semibold mb-2">Pose</div>
+                 <div className="grid grid-cols-2 gap-2 text-[11px] text-muted">
+                     <div className="bg-raised p-2 rounded border border-line">
+                         <div className="text-subtle text-[11px]">Gaze</div>
+                         <div className="text-ink font-semibold mt-0.5">
+                             {(blendshapes['eyeLookOutRight'] || 0) > 0.4 ? "Right" : (blendshapes['eyeLookInRight'] || 0) > 0.4 ? "Left" : "Forward"}
                          </div>
                      </div>
-                     <div className="bg-[#111317] p-2 rounded border border-white/5">
-                         <div className="text-gray-500 text-[9px]">MOUTH CAVITY</div>
-                         <div className="text-white font-bold mt-0.5">
-                             {(blendshapes['jawOpen'] || 0) > JAW_OPEN_ABOVE ? "SPEAKING" : "RESTING"}
+                     <div className="bg-raised p-2 rounded border border-line">
+                         <div className="text-subtle text-[11px]">Mouth</div>
+                         <div className="text-ink font-semibold mt-0.5">
+                             {(blendshapes['jawOpen'] || 0) > JAW_OPEN_ABOVE ? "Speaking" : "Resting"}
                          </div>
                      </div>
                  </div>

@@ -9,10 +9,10 @@
 
 /** Slider preset buttons shown above the smoothing range input. */
 export const SMOOTHING_PRESETS = [
-  { label: 'RAW', val: 0.0 },
-  { label: 'BAL', val: 0.4 },
-  { label: 'SMTH', val: 0.75 },
-  { label: 'MAX', val: 0.95 },
+  { label: 'Raw', val: 0.0 },
+  { label: 'Even', val: 0.4 },
+  { label: 'Smooth', val: 0.75 },
+  { label: 'Max', val: 0.95 },
 ] as const;
 
 /**

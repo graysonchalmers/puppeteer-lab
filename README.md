@@ -1,11 +1,13 @@
 # PUPPETEER LAB
 ### Your face drives a puppet, on your phone: record it with voice, replay it, share it
 
+Accent: rose
+
 **Puppeteer Lab** is a phone-first face puppet in the browser. Open [mocap.graysonchalmers.com](https://mocap.graysonchalmers.com), allow the camera, and your face (and hands) drive a stylized puppet you can record with voice, replay, clean up, orbit and export. No install, no account; camera video never leaves the device. The goal and the bar for "done" are in [NORTH_STAR.md](NORTH_STAR.md) ([ADR-0002](docs/adr/0002-phone-first-face-puppet.md)).
 
 ## Face Puppet (the front door)
 
-A stylized puppet driven by 478 face landmarks and the blendshapes (jaw, brows, blinks), with low-poly hands, recorded voice replay, Clean up and Orbit on playback, Video/Pack export, and share links (built, uploads currently off). Tune it with Face Smoothing and the Brow/Jaw/Blink boosts (remembered per browser); DEBUG shows the live tracker numbers.
+A stylized puppet driven by 478 face landmarks and the blendshapes (jaw, brows, blinks), with low-poly hands, recorded voice replay, Clean up and Orbit on playback, Video/Pack export, and share links (built, uploads currently off). Tune it with Face Smoothing and the Brow/Jaw/Blink boosts (remembered per browser); the Tracker numbers button shows the live figures.
 
 ## The lab path (desktop, kept working)
 

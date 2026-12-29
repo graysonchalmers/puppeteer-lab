@@ -24,10 +24,10 @@ const SaveLink: React.FC<SaveLinkProps> = ({ state, disabled, hasAudio }) => {
     if (!cfg || !cfg.uploadsEnabled) return null;
 
     const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-    const btn = 'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-gray-200 border border-white/10 transition-colors disabled:opacity-30 min-h-[44px] md:min-h-0';
+    const btn = 'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-raised hover:bg-hover text-xs text-ink border border-line transition-colors disabled:opacity-30 min-h-[44px] md:min-h-0';
 
     return (
-        <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
             {phase.kind !== 'done' && (
                 <button
                     data-testid="save-link-button"
@@ -45,30 +45,32 @@ const SaveLink: React.FC<SaveLinkProps> = ({ state, disabled, hasAudio }) => {
                 <div className="flex flex-col gap-2">
                     <input
                         data-testid="save-link-url"
+                        aria-label="Link to the take"
+                        title="Link to the take"
                         readOnly
                         value={phase.url}
                         onFocus={(e) => e.currentTarget.select()}
-                        className="w-full bg-black/40 border border-white/15 rounded px-2 py-1.5 text-[11px] font-mono text-white min-h-[44px] md:min-h-0"
+                        className="w-full bg-canvas border border-line rounded px-2 py-1.5 text-xs text-ink min-h-[44px] md:min-h-0"
                     />
                     <div className="flex gap-2">
-                        <button data-testid="save-link-copy" onClick={copy} className={`${btn} flex-1`}>
+                        <button data-testid="save-link-copy" title="Copy the link" onClick={copy} className={`${btn} flex-1`}>
                             {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy link'}
                         </button>
                         {canShare && (
-                            <button onClick={() => navigator.share({ title: 'Puppeteer Lab take', url: phase.url }).catch(() => {})} className={`${btn} flex-1`}>
+                            <button title="Share the link" onClick={() => navigator.share({ title: 'Puppeteer Lab take', url: phase.url }).catch(() => {})} className={`${btn} flex-1`}>
                                 <Share2 size={13} /> Share
                             </button>
                         )}
                     </div>
-                    <p className="text-[10px] text-gray-400 leading-snug">Link {expiresLabel(phase.expiresAt, Date.now())}.</p>
+                    <p className="text-[11px] text-muted leading-snug">Link {expiresLabel(phase.expiresAt, Date.now())}.</p>
                 </div>
             )}
 
             {phase.kind === 'error' && (
-                <p data-testid="save-link-error" className="text-[10px] text-[#EE3B2B] leading-snug">{phase.message}</p>
+                <p data-testid="save-link-error" className="text-[11px] text-bad leading-snug">{phase.message}</p>
             )}
 
-            <p data-testid="save-link-disclosure" className="text-[10px] text-gray-500 leading-snug">
+            <p data-testid="save-link-disclosure" className="text-[11px] text-subtle leading-snug">
                 We keep a copy of every take you save (face and hand motion{hasAudio ? ' and your voice' : ''}). The link works for {cfg.ttlHours} hours.
                 To have a take removed, email {cfg.contactEmail}.
             </p>

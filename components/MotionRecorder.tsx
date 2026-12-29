@@ -174,15 +174,15 @@ const MotionRecorder: React.FC<MotionRecorderProps> = ({ onBack }) => {
   const [showSpeed, setShowSpeed] = useState(true);
 
   return (
-    <div className="relative w-full h-full bg-gray-900 flex flex-col">
+    <div className="relative w-full h-full bg-canvas flex flex-col">
        {/* Header */}
        <div className="absolute top-0 left-0 z-50 p-4 w-full flex justify-between items-center pointer-events-none">
          <div className="flex items-center gap-3 pointer-events-auto">
-           <button onClick={onBack} className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-lg border border-white/15 transition-all text-xs font-mono text-white cursor-pointer backdrop-blur-md">
-             <ArrowLeft size={14} /> Hub
+           <button onClick={onBack} title="All demos" data-testid="back" className="flex items-center gap-2 bg-raised hover:bg-hover px-3.5 py-1.5 rounded-lg border border-line transition-colors text-xs text-ink cursor-pointer">
+             <ArrowLeft size={16} /> Demos
            </button>
-           <span className="text-xs font-mono tracking-wider text-gray-300 border-l border-white/15 pl-3">
-             Motion Recorder &amp; 3D Replay
+           <span className="text-xs text-muted border-l border-line pl-3">
+             Motion Recorder
            </span>
          </div>
        </div>
@@ -191,7 +191,7 @@ const MotionRecorder: React.FC<MotionRecorderProps> = ({ onBack }) => {
 
        <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
           
-          <div className="w-full max-w-5xl h-[65vh] bg-black rounded-3xl border border-white/10 overflow-hidden relative shadow-2xl">
+          <div className="w-full max-w-5xl h-[65vh] bg-canvas rounded-xl border border-line overflow-hidden relative">
               <Canvas shadows>
                  <PerspectiveCamera makeDefault position={[0, 2, 5]} />
                  <OrbitControls makeDefault />
@@ -216,24 +216,28 @@ const MotionRecorder: React.FC<MotionRecorderProps> = ({ onBack }) => {
               </Canvas>
 
               <div className="absolute bottom-6 left-6 pointer-events-none">
-                  <h2 className="text-2xl font-bold text-white/20">3D REPLAY VIEW</h2>
-                  <p className="text-xs text-white/20">Drag to rotate • Scroll to zoom</p>
+                  <h2 className="text-2xl font-semibold text-ink">3D replay</h2>
+                  <p className="text-xs text-ink">Drag to turn, scroll to zoom</p>
               </div>
               
               {/* Toggles */}
-              <div className="absolute top-6 right-6 flex flex-col gap-2 pointer-events-auto bg-black/60 backdrop-blur-md p-3 rounded-xl border border-white/10">
+              <div className="absolute top-6 right-6 flex flex-col gap-2 pointer-events-auto bg-canvas p-3 rounded-xl border border-line">
                    <button 
+                    title="Trails behind each hand"
+                    aria-pressed={showPath}
                     onClick={() => setShowPath(!showPath)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all ${showPath ? 'bg-white/20 text-white' : 'bg-transparent text-gray-400 hover:bg-white/5'}`}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${showPath ? 'bg-wash text-accent' : 'bg-transparent text-muted hover:bg-hover'}`}
                   >
-                     <Map size={16} /> {showPath ? 'Hide Trails' : 'Show Trails'}
+                     <Map size={16} /> Trails
                   </button>
 
                   <button 
+                    title="Color the trails by speed"
+                    aria-pressed={showSpeed}
                     onClick={() => setShowSpeed(!showSpeed)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all ${showSpeed ? 'bg-white/20 text-white' : 'bg-transparent text-gray-400 hover:bg-white/5'}`}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${showSpeed ? 'bg-wash text-accent' : 'bg-transparent text-muted hover:bg-hover'}`}
                   >
-                     <Activity size={16} /> {showSpeed ? 'Hide Speed' : 'Show Speed'}
+                     <Activity size={16} /> Speed
                   </button>
               </div>
           </div>

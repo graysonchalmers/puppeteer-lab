@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * The "Global Smoothing Filter" panel shared by Air Canvas and Hand Telemetry.
+ * The "Smoothing" panel shared by Air Canvas and Hand Telemetry.
  * Presentational only: it owns no state, renders `value`, and reports changes
  * back through `onChange`.
  */
@@ -16,12 +16,12 @@ interface SmoothingControlProps {
 }
 
 const SmoothingControl: React.FC<SmoothingControlProps> = ({ value, onChange }) => (
-  <div className="bg-[#15171C] p-3.5 rounded border border-white/10">
+  <div className="bg-raised p-3.5 rounded border border-line">
     <div className="flex justify-between items-center mb-2.5">
-      <h3 className="text-[10px] uppercase tracking-wider text-white font-bold flex items-center gap-1.5">
-        <Waves size={12} /> Global Smoothing Filter
+      <h3 className="text-[11px] text-ink font-semibold flex items-center gap-1.5">
+        <Waves size={12} /> Smoothing
       </h3>
-      <span className="text-[11px] font-bold text-[#EE3B2B]">
+      <span className="text-xs font-semibold text-accent">
         {(value * 100).toFixed(0)}%
       </span>
     </div>
@@ -31,11 +31,12 @@ const SmoothingControl: React.FC<SmoothingControlProps> = ({ value, onChange }) 
       {SMOOTHING_PRESETS.map((p) => (
         <button
           key={p.label}
+          title={`${p.label}: ${Math.round(p.val * 100)}%`}
           onClick={() => onChange(p.val)}
-          className={`py-1 text-[10px] rounded border transition-colors ${
+          className={`py-1 text-[11px] rounded border transition-colors ${
             Math.abs(value - p.val) < 0.05
-              ? 'bg-white text-black border-white font-bold'
-              : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
+              ? 'bg-wash text-accent border-accent font-semibold'
+              : 'bg-raised border-line text-muted hover:text-ink hover:bg-hover'
           }`}
         >
           {p.label}
@@ -44,9 +45,9 @@ const SmoothingControl: React.FC<SmoothingControlProps> = ({ value, onChange }) 
     </div>
 
     <div className="space-y-1">
-      <div className="flex justify-between text-[9px] text-gray-400">
-        <span>0% Direct Camera</span>
-        <span>100% Interpolated</span>
+      <div className="flex justify-between text-[11px] text-muted">
+        <span>Direct</span>
+        <span>Smooth</span>
       </div>
       <input
         type="range"
@@ -54,8 +55,10 @@ const SmoothingControl: React.FC<SmoothingControlProps> = ({ value, onChange }) 
         max="1"
         step="0.05"
         value={value}
+        title="Left follows the camera exactly. Right is calmer, with a little lag."
+        aria-label="Smoothing"
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B]"
+        className="w-full pl-range"
       />
     </div>
   </div>

@@ -8,6 +8,7 @@ import React, { useState, useCallback, useMemo, lazy, Suspense } from 'react';
 import { AppMode } from './types';
 import { isTakePath, resolveInitialMode, resolveTakeId, withDemoParam } from './appRoute';
 import IdleOverlay from './components/IdleOverlay';
+import House from './components/House';
 
 // Face Puppet is the default landing demo (no params); ?demo=<id> deep-links to another one and
 // ?demo=menu opens the all-demos overview (DemoHub). Each demo pulls in the heavy Three.js / R3F /
@@ -21,8 +22,8 @@ const FaceDemo = lazy(() => import('./components/FaceDemo'));
 const TakeViewer = lazy(() => import('./components/TakeViewer'));
 
 const DemoFallback: React.FC = () => (
-  <div className="w-full h-full flex items-center justify-center text-[#EDEDED]/60 text-sm font-mono tracking-wider">
-    Loading demo...
+  <div className="w-full h-full flex items-center justify-center text-ink text-sm">
+    Loading the demo
   </div>
 );
 
@@ -40,7 +41,7 @@ const Lab: React.FC = () => {
   const back = () => select('home');
 
   return (
-    <div className="w-full h-[100dvh] bg-[#090A0C] overflow-hidden text-[#EDEDED] font-sans selection:bg-[#EE3B2B] selection:text-white">
+    <div className="w-full h-[100dvh] bg-canvas overflow-hidden text-ink font-sans">
       <Suspense fallback={<DemoFallback />}>
         {mode === 'home' && <DemoHub onSelectMode={select} />}
         {mode === 'game' && <RhythmGame onBack={back} />}
@@ -50,6 +51,7 @@ const Lab: React.FC = () => {
         {mode === 'face' && <FaceDemo onSelectMode={select} />}
       </Suspense>
       {mode !== 'home' && <IdleOverlay />}
+      <House />
     </div>
   );
 };
@@ -61,10 +63,11 @@ const App: React.FC = () => {
   }, []);
   if (!route) return <Lab />;
   return (
-    <div className="w-full h-[100dvh] bg-[#090A0C] overflow-hidden text-[#EDEDED] font-sans">
+    <div className="w-full h-[100dvh] bg-canvas overflow-hidden text-ink font-sans">
       <Suspense fallback={<DemoFallback />}>
         <TakeViewer id={route.id} />
       </Suspense>
+      <House />
     </div>
   );
 };

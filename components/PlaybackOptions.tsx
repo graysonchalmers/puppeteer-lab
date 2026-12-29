@@ -22,18 +22,19 @@ export interface PlaybackOptionsProps {
 }
 
 const PlaybackOptions: React.FC<PlaybackOptionsProps> = ({ cleanup, orbit, disabled, className = '' }) => (
-  <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[11px] text-gray-300 ${className}`}>
+  <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted ${className}`}>
     <button
       data-testid="cleanup-toggle"
+      title="Clean up: smooth out tracking glitches on playback"
       role="switch"
       aria-checked={cleanup.enabled}
       disabled={disabled}
       onClick={() => cleanup.onEnabled(!cleanup.enabled)}
       className={`min-h-[44px] md:min-h-0 px-3 py-1 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-        cleanup.enabled ? 'bg-white/15 text-white font-semibold' : 'bg-white/10 text-gray-300 hover:text-white'
+        cleanup.enabled ? 'bg-wash text-accent font-semibold' : 'bg-raised text-muted hover:text-ink'
       }`}
     >
-      CLEAN UP {cleanup.enabled ? 'ON' : 'OFF'}
+      Clean up
     </button>
     {cleanup.enabled && (
       <>
@@ -45,10 +46,11 @@ const PlaybackOptions: React.FC<PlaybackOptionsProps> = ({ cleanup, orbit, disab
           step={0.05}
           value={cleanup.strength}
           aria-label="Cleanup strength"
+          title="How strong the clean up is"
           onChange={(e) => cleanup.onStrength(parseFloat(e.target.value))}
-          className="w-24 accent-[#EE3B2B]"
+          className="w-24 accent-accent"
         />
-        <span data-testid="cleanup-badge" className="text-gray-400">
+        <span data-testid="cleanup-badge" className="text-muted">
           {reportLabel(cleanup.report)}
         </span>
       </>
@@ -57,23 +59,25 @@ const PlaybackOptions: React.FC<PlaybackOptionsProps> = ({ cleanup, orbit, disab
       <>
         <button
           data-testid="orbit-toggle"
+          title="Orbit: drag to turn the puppet"
           role="switch"
           aria-checked={orbit.enabled}
           disabled={orbit.disabled}
           onClick={() => orbit.onEnabled(!orbit.enabled)}
           className={`min-h-[44px] md:min-h-0 px-3 py-1 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-            orbit.enabled ? 'bg-white/15 text-white font-semibold' : 'bg-white/10 text-gray-300 hover:text-white'
+            orbit.enabled ? 'bg-wash text-accent font-semibold' : 'bg-raised text-muted hover:text-ink'
           }`}
         >
-          ORBIT {orbit.enabled ? 'ON' : 'OFF'}
+          Orbit
         </button>
         {orbit.enabled && (
           <button
             data-testid="orbit-reset"
+            title="Back to the front view"
             onClick={orbit.onReset}
-            className="min-h-[44px] md:min-h-0 px-3 py-1 rounded-lg bg-white/10 text-gray-300 hover:text-white"
+            className="min-h-[44px] md:min-h-0 px-3 py-1 rounded-lg bg-raised text-muted hover:text-ink"
           >
-            RESET VIEW
+            Reset view
           </button>
         )}
       </>

@@ -275,7 +275,7 @@ async function chromiumPhone(vp) {
 
     // Default load is Face Puppet (not the hub), showing the start state, with nothing requested yet.
     await startCard(page).waitFor({ timeout: 15000 });
-    check(`${L}: default load lands in Face Puppet`, (await page.getByText('Demos').first().isVisible()) && (await page.getByText('Open Puppet').count()) === 0);
+    check(`${L}: default load lands in Face Puppet`, (await page.getByTestId('demo-switch').isVisible()) && (await page.getByTestId('demo-hub').count()) === 0);
     check(`${L}: start card shows before any getUserMedia call`, (await startCard(page).isVisible()) && (await gumCount(page)) === 0, `calls=${await gumCount(page)}`);
     const cardText = await startCard(page).innerText();
     check(`${L}: start card says what is used and that it stays on the device`, /camera/i.test(cardText) && /microphone/i.test(cardText) && /stays? on this device/i.test(cardText));
@@ -316,7 +316,7 @@ async function chromiumPhone(vp) {
     check(`${L}: Stop muted the mic again but stopped no track`, lv.video === 1 && lv.audio === 1 && (await page.evaluate(() => window.__gum.streams[0].getAudioTracks()[0].enabled === false)), JSON.stringify(lv));
     await page.getByRole('button', { name: 'Controls', exact: true }).click();
     await page.waitForTimeout(300);
-    check(`${L}: the take has audio`, await page.getByText('AUDIO ACTIVE').first().isVisible().catch(() => false));
+    check(`${L}: the take has audio`, await page.getByText('With sound').first().isVisible().catch(() => false));
     await page.getByRole('button', { name: 'Controls', exact: true }).click();
 
     // Flip: reopen the camera only. No second prompt, no second stream.
@@ -600,7 +600,7 @@ async function desktop() {
     const page = await ctx.newPage();
     await openFace(page, '?debug');
     await startCard(page).waitFor({ timeout: 15000 });
-    check(`${L}: default load lands in Face Puppet (no hub)`, (await page.getByText('Face Puppet & Expressions').first().isVisible()) && (await page.getByText('5 Interactive Demos').count()) === 0);
+    check(`${L}: default load lands in Face Puppet (no hub)`, (await page.getByTestId('demo-switch').innerText()).includes('Face Puppet') && (await page.getByTestId('demo-hub').count()) === 0);
     check(`${L}: start card shows before any getUserMedia call`, (await gumCount(page)) === 0);
     await page.screenshot({ path: `${OUT}/${L}-01-start.png` });
     await tapStart(page);
@@ -609,44 +609,44 @@ async function desktop() {
     check(`${L}: one combined camera + microphone request`, calls.length === 1 && calls[0].audio, JSON.stringify(calls));
     const side = await bbox(page.getByTestId('controls-drawer'));
     check(`${L}: sidebar is 320px wide on the right`, side && Math.abs(side.width - 320) <= 2 && Math.abs(side.x - 1120) <= 2, JSON.stringify(side));
-    const rec = await bbox(page.getByTitle(/Start Recording/));
+    const rec = await bbox(page.getByRole('button', { name: /Start Recording/ }));
     check(`${L}: recorder panel is bottom-right of the stage`, rec && rec.x > 600 && rec.y > 450, JSON.stringify(rec));
     check(`${L}: no phone bar`, (await page.getByRole('button', { name: 'Controls', exact: true }).count()) === 0);
-    check(`${L}: header toggles visible`, await page.getByText('GAZE RAYS').first().isVisible());
+    check(`${L}: header toggles visible`, await page.getByRole('button', { name: 'Gaze rays' }).isVisible());
     check(`${L}: ?debug readout still works`, (await page.getByTestId('debug-readout').count()) === 1);
-    await page.getByTitle(/Start Recording/).click();
+    await page.getByRole('button', { name: /Start Recording/ }).click();
     await page.waitForTimeout(700);
-    await page.getByTitle('Stop Recording').click();
+    await page.getByRole('button', { name: 'Stop Recording' }).click();
     check(`${L}: Record/Stop made no new getUserMedia call`, (await gumCount(page)) === 1);
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${OUT}/${L}-02-running-fake-camera.png` });
 
     // Demo switcher and deep links.
-    await page.getByRole('button', { name: /Demos/ }).click();
+    await page.getByTestId('demo-switch').click();
     const menu = page.getByTestId('demo-menu');
     check(`${L}: Demos menu lists all five demos and the overview`, (await menu.getByRole('menuitem').count()) === 6);
     check(`${L}: Demos menu shows the build stamp`, /·\s[0-9a-f]{6}\s·/.test(await menu.innerText()) || /dev\/unknown/.test(await menu.innerText()));
     await page.screenshot({ path: `${OUT}/${L}-03-demo-menu.png` });
     await menu.getByRole('menuitem', { name: 'All demos' }).click();
-    await page.getByText('5 Interactive Demos').waitFor({ timeout: 15000 });
+    await page.getByTestId('demo-hub').waitFor({ timeout: 15000 });
     check(`${L}: All demos opens the overview and the URL says so (keeps ?debug)`, page.url().includes('demo=menu') && page.url().includes('debug'));
     await page.getByRole('button', { name: /Face Puppet/ }).first().click();
-    await page.getByText('Face Puppet & Expressions').first().waitFor({ timeout: 15000 });
+    await page.getByTestId('demo-switch').waitFor({ timeout: 15000 });
     check(`${L}: the overview has a way back to Face Puppet`, !page.url().includes('demo=') && page.url().includes('debug'));
-    await page.getByRole('button', { name: /Demos/ }).click();
+    await page.getByTestId('demo-switch').click();
     await page.getByTestId('demo-menu').getByRole('menuitem', { name: 'Hand Telemetry' }).click();
     await page.waitForFunction(() => location.search.includes('demo=telemetry'), null, { timeout: 10000 }).catch(() => {});
-    check(`${L}: switching to Hand Telemetry works`, page.url().includes('demo=telemetry') && (await seen(page.getByRole('button', { name: /Hub/ }).first())));
+    check(`${L}: switching to Hand Telemetry works`, page.url().includes('demo=telemetry') && (await seen(page.getByTestId('back'))));
     await page.close();
 
     // Deep links.
     const p2 = await ctx.newPage();
     await p2.goto(`${BASE}/?demo=telemetry`);
-    check(`${L}: ?demo=telemetry deep link opens that demo`, await seen(p2.getByRole('button', { name: /Hub/ }).first()));
+    check(`${L}: ?demo=telemetry deep link opens that demo`, await seen(p2.getByTestId('back')));
     await p2.close();
     const p3 = await ctx.newPage();
     await p3.goto(`${BASE}/?demo=menu`);
-    check(`${L}: ?demo=menu deep link opens the overview`, await seen(p3.getByText('5 Interactive Demos')));
+    check(`${L}: ?demo=menu deep link opens the overview`, await seen(p3.getByTestId('demo-hub')));
     await p3.screenshot({ path: `${OUT}/${L}-04-overview.png` });
     await p3.close();
     await ctx.close();

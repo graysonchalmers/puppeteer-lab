@@ -23,13 +23,14 @@ const IdleOverlay: React.FC = () => {
   return (
     <button
       type="button"
+      title="Resume the camera"
       onClick={resume}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090A0C]/80 backdrop-blur-sm cursor-pointer"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim cursor-pointer"
     >
-      <div className="bg-[#111317] border border-white/10 rounded px-6 py-5 text-center font-mono">
-        <VideoOff size={22} className="mx-auto mb-3 text-[#EE3B2B]" />
-        <div className="text-sm text-white font-bold tracking-wider">CAMERA PAUSED</div>
-        <div className="text-[11px] text-gray-400 mt-1.5">
+      <div className="bg-raised border border-line rounded px-6 py-5 text-center">
+        <VideoOff size={22} className="mx-auto mb-3 text-muted" />
+        <div className="text-sm text-ink font-semibold">Camera paused</div>
+        <div className="text-xs text-muted mt-1.5">
           No activity for {IDLE_MS / 1000} s. Click or press any key to resume.
         </div>
       </div>

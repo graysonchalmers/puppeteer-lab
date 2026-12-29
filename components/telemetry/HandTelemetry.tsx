@@ -277,35 +277,35 @@ const HandTelemetry: React.FC<HandTelemetryProps> = ({ onBack }) => {
   useHandRenderLoop(canvasRef, videoRef, isCameraReady || recorder.isPlaying, isCameraReady, drawFrame);
 
   return (
-    <div className="relative w-full h-full bg-[#090A0C] flex flex-col md:flex-row text-white select-none">
+    <div className="relative w-full h-full bg-canvas flex flex-col md:flex-row text-ink select-none">
       {/* Navigation Header */}
-      <div className="absolute top-0 left-0 z-50 p-4 w-full flex justify-between items-center bg-gradient-to-b from-[#090A0C]/90 to-transparent pointer-events-none">
+      <div className="absolute top-0 left-0 z-50 p-4 w-full md:w-[calc(100%-20rem)] flex justify-between items-center pointer-events-none">
         <div className="flex items-center gap-3 pointer-events-auto">
           <button
-            onClick={onBack}
-            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-lg border border-white/15 transition-all text-xs font-mono text-white cursor-pointer"
+            onClick={onBack} title="All demos" data-testid="back"
+            className="flex items-center gap-2 bg-raised hover:bg-hover px-3.5 py-1.5 rounded-lg border border-line transition-colors text-xs text-ink cursor-pointer"
           >
-            <ArrowLeft size={14} /> Hub
+            <ArrowLeft size={16} /> Demos
           </button>
-          <span className="text-xs font-mono tracking-wider text-gray-300 border-l border-white/15 pl-3">
+          <span className="text-xs text-muted border-l border-line pl-3">
             Hand Telemetry
           </span>
         </div>
-        <div className="text-gray-400 font-mono text-xs flex items-center gap-2 pointer-events-auto bg-[#111317]/80 backdrop-blur-md border border-white/10 px-3 py-1 rounded-lg">
-          <span className="w-2 h-2 rounded-full bg-[#EE3B2B] animate-pulse" />
-          <span>Camera Active</span>
+        <div className="text-muted text-xs flex items-center gap-2 pointer-events-auto bg-raised border border-line px-3 py-1 rounded-lg">
+          <span className="w-2 h-2 rounded-full bg-bad animate-pulse" />
+          <span>{isCameraReady ? 'Camera on' : 'Camera starting'}</span>
         </div>
       </div>
 
       {/* Main Viewport */}
-      <div className="relative flex-1 h-full bg-[#090A0C] flex items-center justify-center overflow-hidden">
+      <div className="relative flex-1 h-full bg-canvas flex items-center justify-center overflow-hidden">
         {!isCameraReady && !recorder.isPlaying && (
-          <div className="text-white/70 animate-pulse flex flex-col items-center">
-            <Camera size={40} className="mb-3 text-[#EE3B2B]" />
-            <p className="font-mono text-xs tracking-wider">Starting Camera Tracking...</p>
+          <div className="text-ink animate-pulse flex flex-col items-center">
+            <Camera size={40} className="mb-3 text-muted" />
+            <p className="text-xs">Starting Camera Tracking...</p>
           </div>
         )}
-        {error && <p className="text-[#EE3B2B] font-mono text-xs">{error}</p>}
+        {error && <p className="text-bad text-xs">{error}</p>}
 
         <video ref={videoRef} className="absolute opacity-0 pointer-events-none w-px h-px" autoPlay playsInline muted />
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full object-contain z-0" />
@@ -346,11 +346,11 @@ const HandTelemetry: React.FC<HandTelemetryProps> = ({ onBack }) => {
       </div>
 
       {/* Sidebar Panel - Monochromatic NASA Technical Layout */}
-      <div className="w-full md:w-80 bg-[#0E1013] border-l border-white/10 flex flex-col overflow-hidden z-20 shadow-2xl font-mono">
+      <div className="w-full md:w-80 bg-surface border-l border-line flex flex-col overflow-hidden z-20">
         <div className="p-5 overflow-y-auto flex-1 space-y-4">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3">
-            <h2 className="text-white font-bold text-xs tracking-wider flex items-center gap-2 font-mono">
-              <Fingerprint size={15} className="text-white" /> TRACKING SETTINGS
+          <div className="flex items-center justify-between border-b border-line pb-3">
+            <h2 className="text-ink font-semibold text-xs flex items-center gap-2">
+              <Fingerprint size={15} className="text-ink" /> Settings
             </h2>
           </div>
 
@@ -358,12 +358,12 @@ const HandTelemetry: React.FC<HandTelemetryProps> = ({ onBack }) => {
           <SmoothingControl value={smoothingAmount} onChange={setSmoothingAmount} />
 
           {/* Sensitivity */}
-          <div className="bg-[#15171C] p-3.5 rounded border border-white/10">
+          <div className="bg-raised p-3.5 rounded border border-line">
             <div className="flex justify-between items-center mb-2">
-              <h3 className="text-[10px] uppercase tracking-wider text-white font-bold flex items-center gap-1.5">
-                <Sliders size={12} /> Confidence Gate
+              <h3 className="text-[11px] text-ink font-semibold flex items-center gap-1.5">
+                <Sliders size={12} /> Confidence gate
               </h3>
-              <span className="text-[11px] font-bold text-gray-300">
+              <span className="text-xs font-semibold text-muted">
                 {(confidenceThreshold * 100).toFixed(0)}%
               </span>
             </div>
@@ -373,36 +373,38 @@ const HandTelemetry: React.FC<HandTelemetryProps> = ({ onBack }) => {
               max="0.9"
               step="0.05"
               value={confidenceThreshold}
+              title="How sure the tracker must be before it shows a hand"
+              aria-label="Confidence gate"
               onChange={(e) => setConfidenceThreshold(parseFloat(e.target.value))}
-              className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-white"
+              className="w-full pl-range"
             />
           </div>
 
           {/* Analysis Tools */}
-          <div className="bg-[#15171C] p-3.5 rounded border border-white/10">
-            <h3 className="text-[10px] uppercase tracking-wider text-white font-bold mb-2 flex items-center gap-1.5">
-              <Activity size={12} /> Kinematics Overlays
+          <div className="bg-raised p-3.5 rounded border border-line">
+            <h3 className="text-[11px] text-ink font-semibold mb-2 flex items-center gap-1.5">
+              <Activity size={12} /> Overlays
             </h3>
             <div className="space-y-1.5">
               {[
-                { label: 'Pinch Distance Vector', state: showPinchLine, set: setShowPinchLine, icon: <Ruler size={13} /> },
-                { label: 'Gesture Classifier', state: showHandState, set: setShowHandState, icon: <Grab size={13} /> },
-                { label: 'Basis Vectors (3-Axis)', state: showBasisVectors, set: setShowBasisVectors, icon: <Rotate3D size={13} /> },
-                { label: 'Body Center Estimate', state: showCenterEstimate, set: setShowCenterEstimate, icon: <Compass size={13} /> },
-                { label: 'L/R Palm Separation', state: showPalmDistance, set: setShowPalmDistance, icon: <Ruler size={13} /> },
-                { label: 'L/R Index Distance', state: showFingerDistance, set: setShowFingerDistance, icon: <Ruler size={13} /> },
-                { label: 'L/R Thumb Gap', state: showThumbGap, set: setShowThumbGap, icon: <MoveHorizontal size={13} /> },
-                { label: 'L/R Pinky Span', state: showPinkyDistance, set: setShowPinkyDistance, icon: <MoveHorizontal size={13} /> }
+                { label: 'Pinch distance', state: showPinchLine, set: setShowPinchLine, icon: <Ruler size={13} /> },
+                { label: 'Gesture', state: showHandState, set: setShowHandState, icon: <Grab size={13} /> },
+                { label: 'Hand axes', state: showBasisVectors, set: setShowBasisVectors, icon: <Rotate3D size={13} /> },
+                { label: 'Body center', state: showCenterEstimate, set: setShowCenterEstimate, icon: <Compass size={13} /> },
+                { label: 'Palm to palm', state: showPalmDistance, set: setShowPalmDistance, icon: <Ruler size={13} /> },
+                { label: 'Index to index', state: showFingerDistance, set: setShowFingerDistance, icon: <Ruler size={13} /> },
+                { label: 'Thumb to thumb', state: showThumbGap, set: setShowThumbGap, icon: <MoveHorizontal size={13} /> },
+                { label: 'Pinky to pinky', state: showPinkyDistance, set: setShowPinkyDistance, icon: <MoveHorizontal size={13} /> }
               ].map((item, idx) => (
-                <label key={idx} className="flex items-center gap-2.5 cursor-pointer hover:bg-white/5 p-1.5 rounded transition-colors">
+                <label key={idx} title={`Show or hide: ${item.label.toLowerCase()}`} className="flex items-center gap-2.5 cursor-pointer hover:bg-hover p-1.5 rounded transition-colors">
                   <input
                     type="checkbox"
                     checked={item.state}
                     onChange={(e) => item.set(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded border-white/20 text-white focus:ring-0 bg-[#0E1013]"
+                    className="w-3.5 h-3.5 rounded border-strong text-ink focus:ring-0 bg-surface"
                   />
-                  <div className="text-[11px] text-gray-300 flex items-center gap-2">
-                    <span className="text-gray-400">{item.icon}</span>
+                  <div className="text-xs text-muted flex items-center gap-2">
+                    <span className="text-muted">{item.icon}</span>
                     <span>{item.label}</span>
                   </div>
                 </label>
@@ -412,51 +414,51 @@ const HandTelemetry: React.FC<HandTelemetryProps> = ({ onBack }) => {
 
           {/* Hologram & Audio Toggles */}
           <div className="grid grid-cols-2 gap-2">
-            <label className="bg-[#15171C] p-2.5 rounded border border-white/10 flex flex-col justify-between cursor-pointer hover:bg-white/5 transition-colors">
-              <div className="flex items-center justify-between text-[10px] text-white font-bold">
-                <span className="flex items-center gap-1"><Box size={12} /> 3D Cube</span>
+            <label title="Show or hide the 3D cube" className="bg-raised p-2.5 rounded border border-line flex flex-col justify-between cursor-pointer hover:bg-hover transition-colors">
+              <div className="flex items-center justify-between text-[11px] text-ink font-semibold">
+                <span className="flex items-center gap-1"><Box size={12} /> 3D cube</span>
                 <input
                   type="checkbox"
                   checked={showHologram}
                   onChange={(e) => setShowHologram(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-white/20 text-white focus:ring-0 bg-[#0E1013]"
+                  className="w-3.5 h-3.5 rounded border-strong text-ink focus:ring-0 bg-surface"
                 />
               </div>
-              <p className="text-[9px] text-gray-400 mt-1">Corner gizmo, pinch to move</p>
+              <p className="text-[11px] text-muted mt-1">Pinch to move it</p>
             </label>
 
-            <label className="bg-[#15171C] p-2.5 rounded border border-white/10 flex flex-col justify-between cursor-pointer hover:bg-white/5 transition-colors">
-              <div className="flex items-center justify-between text-[10px] text-white font-bold">
+            <label title="Turn the pitch sound on or off" className="bg-raised p-2.5 rounded border border-line flex flex-col justify-between cursor-pointer hover:bg-hover transition-colors">
+              <div className="flex items-center justify-between text-[11px] text-ink font-semibold">
                 <span className="flex items-center gap-1"><Volume2 size={12} /> Synth</span>
                 <input
                   type="checkbox"
                   checked={soundEnabled}
                   onChange={(e) => setSoundEnabled(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-white/20 text-white focus:ring-0 bg-[#0E1013]"
+                  className="w-3.5 h-3.5 rounded border-strong text-ink focus:ring-0 bg-surface"
                 />
               </div>
-              <p className="text-[9px] text-gray-400 mt-1">Proximity pitch audio</p>
+              <p className="text-[11px] text-muted mt-1">Hand distance plays a pitch</p>
             </label>
           </div>
 
           {/* Telemetry Stats Readout */}
-          <div className="bg-[#111317] p-3 rounded border border-white/10 text-[10px]">
-            <div className="flex justify-between items-center text-gray-400 mb-1.5 pb-1 border-b border-white/5">
-              <span>TARGET LOCKS</span>
-              <span className="text-white font-bold">{metrics.handsDetected || 0} / 2 HANDS</span>
+          <div className="bg-raised p-3 rounded border border-line text-[11px]">
+            <div className="flex justify-between items-center text-muted mb-1.5 pb-1 border-b border-line">
+              <span>Hands in view</span>
+              <span className="text-ink font-semibold">{metrics.handsDetected || 0} of 2</span>
             </div>
             {metrics.leftPos && (
-              <div className="text-gray-400 py-0.5">
-                <span className="text-white font-semibold">LEFT:</span> [{metrics.leftPos.x}, {metrics.leftPos.y}, {metrics.leftPos.z}] ({metrics.leftVel} u/s)
+              <div className="text-muted py-0.5">
+                <span className="text-ink font-semibold">Left</span> [{metrics.leftPos.x}, {metrics.leftPos.y}, {metrics.leftPos.z}] ({metrics.leftVel} u/s)
               </div>
             )}
             {metrics.rightPos && (
-              <div className="text-gray-400 py-0.5">
-                <span className="text-white font-semibold">RIGHT:</span> [{metrics.rightPos.x}, {metrics.rightPos.y}, {metrics.rightPos.z}] ({metrics.rightVel} u/s)
+              <div className="text-muted py-0.5">
+                <span className="text-ink font-semibold">Right</span> [{metrics.rightPos.x}, {metrics.rightPos.y}, {metrics.rightPos.z}] ({metrics.rightVel} u/s)
               </div>
             )}
             {!metrics.leftPos && !metrics.rightPos && (
-              <span className="text-gray-500 italic">No kinematics signal detected</span>
+              <span className="text-subtle">No hands in view yet</span>
             )}
           </div>
         </div>
