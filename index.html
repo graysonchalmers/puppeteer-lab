@@ -6,11 +6,18 @@
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-    <title>Puppeteer Lab - Tracking & Recording for Games and Media</title>
+    <title>Puppeteer Lab·g</title>
     <meta name="description" content="Tracking and recording for games and media using browser computer vision and 3D kinematics." />
-    <meta property="og:title" content="Puppeteer Lab - Tracking & Recording for Games and Media" />
+    <meta property="og:title" content="Puppeteer Lab·g" />
     <meta property="og:description" content="Tracking and recording for games and media using browser computer vision and 3D kinematics." />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // Class names map to the house style variables in index.css
+      tailwind.config = { theme: { extend: {
+        colors: { canvas: 'var(--canvas)', surface: 'var(--surface)', raised: 'var(--raised)', hover: 'var(--hover)', line: 'var(--line)', strong: 'var(--line-strong)', ink: 'var(--ink)', muted: 'var(--ink-muted)', subtle: 'var(--ink-subtle)', accent: 'var(--accent)', accentink: 'var(--accent-ink)', wash: 'var(--accent-wash)', ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', scrim: 'var(--scrim)' },
+        borderRadius: { DEFAULT: '5px', md: '6px', lg: '6px', xl: '10px' }, boxShadow: { pop: 'var(--shadow-pop)' }, fontFamily: { sans: ['var(--sans)'], mono: ['var(--mono)'] } } } };
+    </script>
+    <meta name="theme-color" content="#0e0e0e" />
     <style>
       body, html, #root {
         width: 100%;
@@ -18,7 +25,7 @@
         margin: 0;
         padding: 0;
         overflow: hidden;
-        background-color: #000;
+        background-color: var(--canvas);
         touch-action: none;
       }
       /* Ensure canvas doesn't capture weird touch highlights on mobile */

@@ -35,7 +35,7 @@ describe('lerpToSmoothing', () => {
 
 describe('SMOOTHING_PRESETS', () => {
   it('exposes the four RAW..MAX presets, all in 0..1', () => {
-    expect(SMOOTHING_PRESETS.map((p) => p.label)).toEqual(['RAW', 'BAL', 'SMTH', 'MAX']);
+    expect(SMOOTHING_PRESETS.map((p) => p.label)).toEqual(['Raw', 'Even', 'Smooth', 'Max']);
     for (const p of SMOOTHING_PRESETS) {
       expect(p.val).toBeGreaterThanOrEqual(0);
       expect(p.val).toBeLessThanOrEqual(1);

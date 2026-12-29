@@ -102,7 +102,7 @@ try {
   check('both switches enable once a take is loaded', !(await page.getByTestId('cleanup-toggle').isDisabled()) && !(await page.getByTestId('orbit-toggle').isDisabled()));
   await page.getByTestId('play-toggle').click();
   await page.waitForTimeout(300);
-  check('Play enters playback (the Stop playback button appears)', await page.getByTitle('Stop playback, back to live').isVisible());
+  check('Play enters playback (the Stop playback button appears)', await page.getByRole('button', { name: 'Stop playback, back to live' }).isVisible());
   await pauseAt(page, T_GAP);
   check('the scrubber parks on the gap', Number(await page.locator('input[title=Scrub]').inputValue()) === T_GAP);
 
@@ -173,7 +173,7 @@ try {
   check('...and the stage is orbited again before Stop', (await diff(page, 'orbit-rest', 'orbited-again')) > 0.03);
 
   // The gaze-ray and mocap-dot overlays are drawn with the front-view mapping, so they must stay off an orbited stage.
-  const overlays = ['GAZE RAYS', 'MOCAP DOTS'];
+  const overlays = ['Gaze rays', 'Mocap dots'];
   for (const name of overlays) await page.getByRole('button', { name, exact: true }).click();
   await page.waitForTimeout(500);
   await snap(page, 'orbited-overlays', STAGE);
@@ -184,7 +184,7 @@ try {
   check('the debug overlays are skipped while orbiting', overlayOrbit < 0.0001, pct(overlayOrbit));
   for (const name of overlays) await page.getByRole('button', { name, exact: true }).click();
 
-  await page.getByTitle('Stop playback, back to live').click();
+  await page.getByRole('button', { name: 'Stop playback, back to live' }).click();
   await page.waitForTimeout(500);
   // Clean up is only computed while a take plays: after Stop (switch still ON) there is no report, so no badge text.
   check('after Stop the switch is still on but the cleanup is not computed (empty badge)',
@@ -228,7 +228,7 @@ try {
   await page.waitForTimeout(600);
   const rememberedBadge = await page.getByTestId('cleanup-badge').innerText();
   check('Play with the remembered pref reports the gap', /filled 1 gap/i.test(rememberedBadge), rememberedBadge);
-  await page.getByTitle('Stop playback, back to live').click();
+  await page.getByRole('button', { name: 'Stop playback, back to live' }).click();
   await page.waitForTimeout(500);
   check('Stop drops the report again (no recompute while stopped)', (await page.getByTestId('cleanup-badge').innerText()).trim() === '');
 

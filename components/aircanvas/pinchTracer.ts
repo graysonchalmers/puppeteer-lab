@@ -504,8 +504,8 @@ export const renderAirTouchControls = (
   state.lastTimeMs = nowMs;
 
   // Targets in top right corner
-  const clearBtn = { x: w - 70, y: 75, radius: 26, label: 'CLEAR ALL', timeSec: 1.5 };
-  const undoBtn  = { x: w - 145, y: 75, radius: 26, label: 'UNDO', timeSec: 1.2 };
+  const clearBtn = { x: w - 70, y: 75, radius: 26, label: 'Clear all', timeSec: 1.5 };
+  const undoBtn  = { x: w - 145, y: 75, radius: 26, label: 'Undo', timeSec: 1.2 };
 
   let clearHovered = false;
   let undoHovered = false;
@@ -566,7 +566,7 @@ export const renderAirTouchControls = (
     undoBtn.x,
     undoBtn.y,
     undoBtn.radius,
-    'UNDO',
+    'Undo',
     '1.2s',
     undoHovered,
     state.undoProgress,

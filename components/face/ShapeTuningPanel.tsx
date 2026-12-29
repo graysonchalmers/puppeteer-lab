@@ -34,20 +34,20 @@ interface Props {
 const CAPTURE_MS = 1000;
 
 const KNOBS: { key: keyof TuneParams; label: string; step: number; lo: string; hi: string; tip: string; fmt: (v: number) => string }[] = [
-  { key: 'floor', label: 'Floor', step: 0.01, lo: 'IGNORE LESS', hi: 'IGNORE MORE', fmt: (v) => v.toFixed(2),
+  { key: 'floor', label: 'Floor', step: 0.01, lo: 'Ignore less', hi: 'Ignore more', fmt: (v) => v.toFixed(2),
     tip: 'Scores at or below this are ignored, so a resting face keeps the puppet still. Capture neutral sets it for you.' },
-  { key: 'ceiling', label: 'Ceiling', step: 0.01, lo: 'EASY TO MAX', hi: 'HARD TO MAX', fmt: (v) => v.toFixed(2),
+  { key: 'ceiling', label: 'Ceiling', step: 0.01, lo: 'Easy to max', hi: 'Hard to max', fmt: (v) => v.toFixed(2),
     tip: 'The score where the puppet reaches full. Lower it if your biggest version never maxes out. Capture max sets it for you.' },
-  { key: 'strength', label: 'Strength', step: 0.05, lo: 'RAW', hi: '200%', fmt: (v) => `${Math.round(v * 100)}%`,
+  { key: 'strength', label: 'Strength', step: 0.05, lo: 'Raw', hi: '200%', fmt: (v) => `${Math.round(v * 100)}%`,
     tip: 'How hard this shape pushes the puppet past your tracked face. 0% is raw tracking only; over 100% is a cartoon push.' },
-  { key: 'curve', label: 'Curve', step: 0.05, lo: 'SOFT START', hi: 'QUICK START', fmt: (v) => (Math.abs(v) < 0.025 ? 'linear' : v > 0 ? `quick ${v.toFixed(2)}` : `soft ${(-v).toFixed(2)}`),
+  { key: 'curve', label: 'Curve', step: 0.05, lo: 'Soft start', hi: 'Quick start', fmt: (v) => (Math.abs(v) < 0.025 ? 'linear' : v > 0 ? `quick ${v.toFixed(2)}` : `soft ${(-v).toFixed(2)}`),
     tip: 'Left: small movements read softly and the shape builds late. Right: it snaps in early, good for a subtle face.' },
 ];
 
 const SOURCE_BADGE: Record<ReadingSource, { text: string; tip: string }> = {
-  live: { text: 'LIVE', tip: 'The meters read your camera right now.' },
-  take: { text: 'TAKE', tip: 'The meters read the recorded take. Pause or scrub to a moment, then tune or capture on it.' },
-  none: { text: 'NO FACE', tip: 'No face in view: start the camera or play a take to see the meters move.' },
+  live: { text: 'Live', tip: 'The meters read your camera right now.' },
+  take: { text: 'Take', tip: 'The meters read the recorded take. Pause or scrub to a moment, then tune or capture on it.' },
+  none: { text: 'No face', tip: 'No face in view: start the camera or play a take to see the meters move.' },
 };
 
 const CURVE_SIZE = 96;
@@ -172,13 +172,13 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
     flash(err ?? `Imported "${f.name}" as a new profile.`);
   };
 
-  const iconBtn = 'min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] flex items-center justify-center rounded bg-[#22242B] text-gray-300 hover:text-white hover:bg-[#2c2f38] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EE3B2B]';
+  const iconBtn = 'min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] flex items-center justify-center rounded bg-hover text-muted hover:text-ink hover:bg-hover disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
   return (
-    <div data-testid="shape-tuning" className="bg-[#111317] p-2.5 rounded border border-white/5 space-y-2.5">
+    <div data-testid="shape-tuning" className="bg-raised p-2.5 rounded border border-line space-y-2.5">
       <div className="flex justify-between items-center">
-        <span className="text-white font-bold text-[11px] tracking-wider" title="Hand-tune how each tracked face shape drives the puppet.">SHAPE TUNING</span>
-        <span title={SOURCE_BADGE[source].tip} className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${source === 'none' ? 'bg-[#22242B] text-gray-500' : 'bg-[#EE3B2B]/20 text-[#EE3B2B]'}`}>
+        <span className="text-ink font-semibold text-xs" title="Hand-tune how each tracked face shape drives the puppet.">Shape tuning</span>
+        <span title={SOURCE_BADGE[source].tip} className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${source === 'none' ? 'bg-hover text-subtle' : 'bg-wash text-accent'}`}>
           {SOURCE_BADGE[source].text}
         </span>
       </div>
@@ -198,7 +198,7 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
             onBlur={() => { if (nameDraft.trim()) tuning.rename(nameDraft); setRenaming(false); }}
             aria-label="Profile name"
             title="Type a name, then press Enter."
-            className="flex-1 min-w-0 bg-[#22242B] text-white text-[16px] md:text-[11px] rounded px-2 min-h-[44px] md:min-h-[28px] outline-none focus:ring-1 focus:ring-[#EE3B2B]"
+            className="flex-1 min-w-0 bg-hover text-ink text-[16px] md:text-xs rounded px-2 min-h-[44px] md:min-h-[28px] outline-none focus:ring-1 focus:ring-accent"
           />
         ) : (
           <select
@@ -206,7 +206,7 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
             onChange={(e) => tuning.select(e.target.value)}
             aria-label="Tuning profile"
             title="Saved tuning per performer. Each face reads differently, so each person gets a profile."
-            className="flex-1 min-w-0 bg-[#22242B] text-white text-[16px] md:text-[11px] rounded px-2 min-h-[44px] md:min-h-[28px] outline-none focus:ring-1 focus:ring-[#EE3B2B]"
+            className="flex-1 min-w-0 bg-hover text-ink text-[16px] md:text-xs rounded px-2 min-h-[44px] md:min-h-[28px] outline-none focus:ring-1 focus:ring-accent"
           >
             {tuning.names.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
@@ -229,18 +229,18 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
           disabled={capture !== null || source === 'none'}
           onClick={() => startCapture('neutral')}
           title="Relax your face and hold still for one second. Every floor is set just above what the tracker sees at rest, so idle jitter never moves the puppet."
-          className="min-h-[44px] md:min-h-[30px] rounded bg-[#EE3B2B] text-white text-[10px] font-bold tracking-wider disabled:opacity-40"
+          className="min-h-[44px] md:min-h-[30px] rounded bg-accent text-accentink text-[11px] font-semibold disabled:opacity-40"
         >
-          {capture?.kind === 'neutral' ? `HOLD STILL ${capture.left.toFixed(1)}s` : 'CAPTURE NEUTRAL'}
+          {capture?.kind === 'neutral' ? `Hold still ${capture.left.toFixed(1)}s` : 'Capture neutral'}
         </button>
         <button
           type="button"
           disabled={capture !== null || source === 'none'}
           onClick={() => startCapture('max')}
           title={`Pull your biggest ${openMeta.label.toLowerCase()} and hold it for one second. The ceiling is set to it, so your max becomes the puppet's 100%.`}
-          className="min-h-[44px] md:min-h-[30px] rounded bg-[#22242B] text-white text-[10px] font-bold tracking-wider disabled:opacity-40"
+          className="min-h-[44px] md:min-h-[30px] rounded bg-hover text-ink text-[11px] font-semibold disabled:opacity-40"
         >
-          {capture?.kind === 'max' ? `HOLD IT ${capture.left.toFixed(1)}s` : `CAPTURE MAX: ${openMeta.label.toUpperCase()}`}
+          {capture?.kind === 'max' ? `Hold it ${capture.left.toFixed(1)}s` : `Capture max ${openMeta.label.toLowerCase()}`}
         </button>
       </div>
       {source === 'take' && onLoopToggle && (
@@ -251,12 +251,12 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
           title={loop
             ? 'Stop looping this moment and play the whole take again.'
             : 'Replay two seconds around the playhead over and over, so you can tune or capture on one moment of the take. Scrub to the moment first.'}
-          className={`w-full min-h-[44px] md:min-h-[30px] rounded text-[10px] font-bold tracking-wider ${loop ? 'bg-[#EE3B2B]/20 text-[#EE3B2B] border border-[#EE3B2B]/50' : 'bg-[#22242B] text-white'}`}
+          className={`w-full min-h-[44px] md:min-h-[30px] rounded text-[11px] font-semibold ${loop ? 'bg-wash text-accent border border-accent' : 'bg-hover text-ink'}`}
         >
-          {loop ? `LOOPING ${(loop.startMs / 1000).toFixed(1)}s TO ${(loop.endMs / 1000).toFixed(1)}s · STOP` : 'LOOP 2s AROUND THE PLAYHEAD'}
+          {loop ? `Looping ${(loop.startMs / 1000).toFixed(1)}s to ${(loop.endMs / 1000).toFixed(1)}s, stop` : 'Loop 2 s around the playhead'}
         </button>
       )}
-      {note && <div role="status" className="text-[10px] text-gray-300 leading-relaxed">{note}</div>}
+      {note && <div role="status" className="text-[11px] text-muted leading-relaxed">{note}</div>}
 
       {/* Shapes */}
       <div className="space-y-1.5">
@@ -265,7 +265,7 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
           const isOpen = s.id === open;
           const shown = tuneParams(t, isOpen && !t.linked ? side : 0);
           return (
-            <div key={s.id} className={`rounded border ${isOpen ? 'border-[#EE3B2B]/50 bg-[#15171C]' : 'border-white/5 bg-[#15171C]'}`}>
+            <div key={s.id} className={`rounded border ${isOpen ? 'border-accent bg-raised' : 'border-line bg-raised'}`}>
               <button
                 type="button"
                 onClick={() => { setOpen(s.id); if (s.id !== open) setSide(0); }}
@@ -273,24 +273,24 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
                 title={`${s.tip} Reads ${s.source}.`}
                 className="w-full flex items-center gap-2 px-2 min-h-[44px] md:min-h-[30px] text-left"
               >
-                <span className={`text-[11px] w-[68px] shrink-0 ${isOpen ? 'text-white font-bold' : 'text-gray-300'}`}>{s.label}</span>
-                {s.isNew && <span className="text-[8px] font-bold text-[#EE3B2B] border border-[#EE3B2B]/50 rounded px-1" title="New: the puppet did not use this shape before tuning">NEW</span>}
-                <span className="relative flex-1 h-3 bg-[#22242B] rounded-sm overflow-hidden" title="Grey: what the tracker sees. Red: what the puppet gets (full bar = 200%). Shaded: below the floor. Ticks: floor and ceiling.">
-                  <span className="absolute inset-y-0 left-0 bg-black/45" style={{ width: `${shown.floor * 100}%` }} />
-                  <span ref={(el) => { if (el) rawBars.current.set(s.id, el as unknown as HTMLDivElement); }} className="absolute left-0 top-0 h-1/2 bg-gray-500" style={{ width: 0 }} />
-                  <span ref={(el) => { if (el) outBars.current.set(s.id, el as unknown as HTMLDivElement); }} className="absolute left-0 bottom-0 h-1/2 bg-[#EE3B2B]" style={{ width: 0 }} />
-                  <span className="absolute inset-y-0 w-[2px] bg-white/70" style={{ left: `${shown.floor * 100}%` }} />
-                  <span className="absolute inset-y-0 w-[2px] bg-white/70" style={{ left: `calc(${shown.ceiling * 100}% - 2px)` }} />
+                <span className={`text-xs w-[68px] shrink-0 ${isOpen ? 'text-ink font-semibold' : 'text-muted'}`}>{s.label}</span>
+                {s.isNew && <span className="text-[11px] font-semibold text-accent border border-accent rounded px-1" title="New: the puppet did not use this shape before tuning">New</span>}
+                <span className="relative flex-1 h-3 bg-hover rounded-sm overflow-hidden" title="Grey: what the tracker sees. Pink: what the puppet gets (full bar = 200%). Shaded: below the floor. Ticks: floor and ceiling.">
+                  <span className="absolute inset-y-0 left-0 bg-canvas" style={{ width: `${shown.floor * 100}%` }} />
+                  <span ref={(el) => { if (el) rawBars.current.set(s.id, el as unknown as HTMLDivElement); }} className="absolute left-0 top-0 h-1/2 bg-subtle" style={{ width: 0 }} />
+                  <span ref={(el) => { if (el) outBars.current.set(s.id, el as unknown as HTMLDivElement); }} className="absolute left-0 bottom-0 h-1/2 bg-accent" style={{ width: 0 }} />
+                  <span className="absolute inset-y-0 w-[2px] bg-muted" style={{ left: `${shown.floor * 100}%` }} />
+                  <span className="absolute inset-y-0 w-[2px] bg-muted" style={{ left: `calc(${shown.ceiling * 100}% - 2px)` }} />
                 </span>
-                <span ref={(el) => { if (el) pcts.current.set(s.id, el); }} className="text-[10px] text-gray-400 tabular-nums w-9 text-right">0%</span>
+                <span ref={(el) => { if (el) pcts.current.set(s.id, el); }} className="text-[11px] text-muted font-mono tabular-nums w-9 text-right">0%</span>
               </button>
 
               {isOpen && (
                 <div className="px-2 pb-2 space-y-2">
                   {s.paired && (
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-gray-400">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
                       <label className="flex items-center gap-1.5 cursor-pointer min-h-[44px] md:min-h-0" title="On: both sides share one setting. Off: tune each side on its own, for a lopsided face.">
-                        <input type="checkbox" checked={t.linked} onChange={(e) => { tuning.update(setLinked(profile, s.id, e.target.checked)); setSide(0); }} className="accent-[#EE3B2B]" />
+                        <input type="checkbox" checked={t.linked} onChange={(e) => { tuning.update(setLinked(profile, s.id, e.target.checked)); setSide(0); }} className="accent-accent" />
                         Same for both sides
                       </label>
                       {!t.linked && (
@@ -301,9 +301,9 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
                               type="button"
                               onClick={() => setSide(i)}
                               title={`Edit the side the tracker calls ${PUPPET_SIDES[i]}. If it moves the other corner of the puppet, use the other tab.`}
-                              className={`px-2 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:py-0.5 rounded text-[10px] font-bold ${side === i ? 'bg-[#EE3B2B] text-white' : 'bg-[#22242B] text-gray-400'}`}
+                              className={`px-2 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:py-0.5 rounded text-[11px] font-semibold ${side === i ? 'bg-accent text-accentink' : 'bg-hover text-muted'}`}
                             >
-                              {PUPPET_SIDES[i].toUpperCase()}
+                              {PUPPET_SIDES[i][0].toUpperCase() + PUPPET_SIDES[i].slice(1)}
                             </button>
                           ))}
                         </div>
@@ -314,9 +314,9 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
                     <div className="flex-1 min-w-0 space-y-1.5">
                       {KNOBS.map((k) => (
                         <div key={k.key} title={k.tip}>
-                          <div className="flex justify-between text-[10px]">
-                            <span className="text-gray-400">{k.label}</span>
-                            <span className="text-white font-bold tabular-nums">{k.fmt(p[k.key])}</span>
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-muted">{k.label}</span>
+                            <span className="text-ink font-semibold font-mono tabular-nums">{k.fmt(p[k.key])}</span>
                           </div>
                           <input
                             type="range"
@@ -326,32 +326,32 @@ const ShapeTuningPanel: React.FC<Props> = ({ tuning, seed, readingsRef, source, 
                             value={p[k.key]}
                             aria-label={`${s.label} ${k.label}`}
                             onChange={(e) => tuning.update(setParam(profile, s.id, editSide, k.key, parseFloat(e.target.value)))}
-                            className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] pl-range"
+                            className="w-full pl-range"
                           />
-                          <div className="flex justify-between text-[8px] text-gray-500"><span>{k.lo}</span><span>{k.hi}</span></div>
+                          <div className="flex justify-between text-[11px] text-subtle"><span>{k.lo}</span><span>{k.hi}</span></div>
                         </div>
                       ))}
                     </div>
                     <div className="shrink-0 flex flex-col items-center gap-1">
                       <svg
                         width={CURVE_SIZE} height={CURVE_SIZE} viewBox={`0 0 ${CURVE_SIZE} ${CURVE_SIZE}`}
-                        className="bg-[#0D0E12] rounded border border-white/10"
+                        className="bg-canvas rounded border border-line"
                         role="img" aria-label={`${s.label} response curve`}
                       >
                         <title>Response curve: the tracker's score runs left to right, the puppet's response runs up. The dashed line is 100%; the dot is this frame.</title>
-                        <line x1={0} y1={CURVE_SIZE / 2} x2={CURVE_SIZE} y2={CURVE_SIZE / 2} stroke="#333" strokeDasharray="3 3" />
-                        <path d={curvePath(p)} fill="none" stroke="#EE3B2B" strokeWidth={2} />
-                        <circle ref={dotRef} r={3.5} fill="#fff" cx={0} cy={CURVE_SIZE} />
+                        <line x1={0} y1={CURVE_SIZE / 2} x2={CURVE_SIZE} y2={CURVE_SIZE / 2} stroke="var(--line)" strokeDasharray="3 3" />
+                        <path d={curvePath(p)} fill="none" stroke="var(--accent)" strokeWidth={2} />
+                        <circle ref={dotRef} r={3.5} fill="var(--ink)" cx={0} cy={CURVE_SIZE} />
                       </svg>
-                      <span className="text-[8px] text-gray-500">SCORE → PUPPET</span>
+                      <span className="text-[11px] text-subtle">Score to puppet</span>
                       <button
                         type="button"
                         onClick={() => tuning.update(resetShape(profile, s.id, seed))}
                         title={`Put ${s.label.toLowerCase()} back to its default floor, ceiling, strength and curve`}
                         aria-label={`Reset ${s.label}`}
-                        className="flex items-center justify-center gap-1 text-[9px] text-gray-400 hover:text-white min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-1"
+                        className="flex items-center justify-center gap-1 text-[11px] text-muted hover:text-ink min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-1"
                       >
-                        <RotateCcw size={10} /> RESET
+                        <RotateCcw size={10} /> Reset
                       </button>
                     </div>
                   </div>

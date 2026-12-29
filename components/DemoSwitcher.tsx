@@ -7,6 +7,7 @@
  * hint (only Face Puppet has been ported to phones). Also carries the build stamp,
  * which the old hub footer used to be the only place to show.
  */
+import Brand from './Brand';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LayoutGrid } from 'lucide-react';
 import { AppMode } from '../types';
@@ -49,43 +50,48 @@ const DemoSwitcher: React.FC<DemoSwitcherProps> = ({ current, isPhone, onSelect 
   };
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative flex items-center gap-2">
+      <Brand compact={isPhone} />
       <button
         type="button"
+        data-testid="demo-switch"
+        title="Switch demo"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-lg border border-white/15 transition-all text-xs font-mono text-white cursor-pointer min-h-[44px] md:min-h-0"
+        className="flex items-center gap-2 bg-raised hover:bg-hover px-3.5 py-1.5 rounded-lg border border-line transition-colors text-xs text-ink cursor-pointer min-h-[44px] md:min-h-0"
       >
-        Demos <ChevronDown size={14} />
+        {ITEMS.find((i) => i.id === current)?.label} <ChevronDown size={14} />
       </button>
       {open && (
         <div
           role="menu"
           data-testid="demo-menu"
-          className="absolute left-0 top-full mt-2 w-64 max-w-[80vw] bg-[#111317] border border-white/15 rounded-lg shadow-2xl overflow-hidden font-mono z-[60]"
+          className="absolute left-0 top-full mt-2 w-64 max-w-[80vw] bg-raised border border-line rounded-lg overflow-hidden z-[60] shadow-pop"
         >
           {ITEMS.map((it) => (
             <button
               key={it.id}
               type="button"
               role="menuitem"
+              title={`Open ${it.label}`}
               onClick={() => pick(it.id)}
-              className={`w-full text-left px-3 min-h-[44px] flex flex-col justify-center text-xs hover:bg-white/10 ${it.id === current ? 'text-white font-bold bg-white/5' : 'text-gray-300'}`}
+              className={`w-full text-left px-3 min-h-[44px] flex flex-col justify-center text-xs hover:bg-hover ${it.id === current ? 'text-ink font-semibold bg-raised' : 'text-muted'}`}
             >
               <span>{it.label}</span>
-              {isPhone && it.id !== 'face' && <span className="text-[10px] font-normal text-gray-500">Desktop recommended</span>}
+              {isPhone && it.id !== 'face' && <span className="text-[11px] font-normal text-subtle">Best on a desktop</span>}
             </button>
           ))}
           <button
             type="button"
             role="menuitem"
+            title="See all demos"
             onClick={() => pick('home')}
-            className="w-full text-left px-3 min-h-[44px] flex items-center gap-2 text-xs text-gray-300 hover:bg-white/10 border-t border-white/10"
+            className="w-full text-left px-3 min-h-[44px] flex items-center gap-2 text-xs text-muted hover:bg-hover border-t border-line"
           >
             <LayoutGrid size={13} /> All demos
           </button>
-          <div className="px-3 py-1.5 text-[10px] text-gray-600 border-t border-white/10" title="Build stamp (commit-derived)">
+          <div className="px-3 py-1.5 font-mono text-[11px] text-subtle border-t border-line" title="Build stamp (commit-derived)">
             {__BUILD_STAMP__}
           </div>
         </div>

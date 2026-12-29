@@ -36,22 +36,22 @@ const fmt = (ms: number) => {
 };
 
 const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="w-full h-full flex flex-col bg-[#090A0C] text-[#EDEDED]">
-    <header className="flex items-center justify-between px-4 py-3 border-b border-white/10 font-mono text-xs">
-      <a href="/" className="font-bold tracking-wider text-white">PUPPETEER LAB</a>
-      <span className="text-gray-400">Shared take</span>
+  <div className="w-full h-full flex flex-col bg-canvas text-ink">
+    <header className="flex items-center justify-between px-4 py-3 border-b border-line text-xs">
+      <a title="Open Puppeteer Lab" href="/" className="font-semibold text-ink">Puppeteer Lab·g</a>
+      <span className="text-muted">Shared take</span>
     </header>
     {children}
   </div>
 );
 
 const Message: React.FC<{ title: string; body: string; retry?: boolean }> = ({ title, body, retry }) => (
-  <div data-testid="take-state" className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center font-mono">
-    <p className="text-white text-sm font-bold">{title}</p>
-    <p className="text-gray-400 text-xs max-w-sm leading-relaxed">{body}</p>
+  <div data-testid="take-state" className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
+    <p className="text-ink text-sm font-semibold">{title}</p>
+    <p className="text-muted text-xs max-w-sm leading-relaxed">{body}</p>
     <div className="flex gap-2 pt-2">
-      {retry && <button onClick={() => window.location.reload()} className="min-h-[44px] px-5 rounded-lg bg-white/10 text-white text-xs">Try again</button>}
-      <a href="/" className="min-h-[44px] px-5 rounded-lg bg-[#EE3B2B] text-white text-xs font-bold inline-flex items-center">Make your own</a>
+      {retry && <button title="Load this page again" onClick={() => window.location.reload()} className="min-h-[44px] px-5 rounded-lg bg-raised text-ink text-xs">Try again</button>}
+      <a title="Open Puppeteer Lab" href="/" className="min-h-[44px] px-5 rounded-lg bg-accent text-accentink text-xs font-semibold inline-flex items-center">Make your own</a>
     </div>
   </div>
 );
@@ -163,25 +163,26 @@ const Player: React.FC<{ id: string; take: Loaded }> = ({ id, take }) => {
 
   return (
     <>
-      <div className="flex-1 min-h-0 relative bg-[#090A0C] overflow-hidden">
+      <div className="flex-1 min-h-0 relative bg-canvas overflow-hidden">
         <canvas data-testid="take-canvas" ref={canvasRef} className="absolute inset-0 w-full h-full" />
       </div>
-      <div className="px-4 pt-3 pb-14 md:pb-4 border-t border-white/10 flex flex-col gap-3 font-mono text-[11px] text-gray-300">
+      <div className="px-4 pt-3 pb-14 md:pb-4 border-t border-line flex flex-col gap-3 text-xs text-muted">
         <div className="flex items-center gap-3">
           <button
             data-testid="take-play"
             onClick={toggle}
             aria-label={playing ? 'Pause' : 'Play'}
-            className="w-11 h-11 shrink-0 rounded-full bg-white text-black flex items-center justify-center"
+            title={playing ? 'Pause' : 'Play'}
+            className="w-11 h-11 shrink-0 rounded-full bg-wash text-accent flex items-center justify-center"
           >
             {playing ? <Pause fill="currentColor" size={16} /> : <Play fill="currentColor" size={16} className="ml-0.5" />}
           </button>
           <input
             type="range" min={0} max={Math.max(1, take.durationMs)} step={16} value={clockMs}
             onChange={(e) => seek(parseFloat(e.target.value))}
-            className="flex-1 h-1.5 accent-[#EE3B2B]" aria-label="Scrub"
+            className="flex-1 pl-range" aria-label="Scrub" title="Scrub"
           />
-          <span data-testid="take-clock" className="tabular-nums shrink-0">{fmt(clockMs)} / {fmt(take.durationMs)}</span>
+          <span data-testid="take-clock" className="font-mono tabular-nums shrink-0">{fmt(clockMs)} / {fmt(take.durationMs)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <PlaybackOptions
@@ -200,15 +201,16 @@ const Player: React.FC<{ id: string; take: Loaded }> = ({ id, take }) => {
           />
           <a
             data-testid="take-download"
+            title="Save the take as JSON"
             href={`/api/takes/${id}?download=1`}
             download
-            className="min-h-[44px] md:min-h-0 px-4 rounded-lg bg-white/10 hover:bg-white/15 text-white inline-flex items-center gap-1.5"
+            className="min-h-[44px] md:min-h-0 px-4 rounded-lg bg-raised hover:bg-hover text-ink inline-flex items-center gap-1.5"
           >
             <Download size={13} /> Download JSON
           </a>
-          <a href="/" className="min-h-[44px] md:min-h-0 inline-flex items-center text-[#EE3B2B] font-bold">Make your own</a>
-          {take.expiresAt !== null && <span data-testid="take-expiry" className="text-gray-500">Link {expiresLabel(take.expiresAt, nowWall)}</span>}
-          {take.hasAudio && <span className="text-gray-500">Tap play for sound</span>}
+          <a title="Open Puppeteer Lab" href="/" className="min-h-[44px] md:min-h-0 inline-flex items-center text-accent font-semibold">Make your own</a>
+          {take.expiresAt !== null && <span data-testid="take-expiry" className="text-subtle">Link {expiresLabel(take.expiresAt, nowWall)}</span>}
+          {take.hasAudio && <span className="text-subtle">Tap play for sound</span>}
         </div>
       </div>
     </>
@@ -247,7 +249,7 @@ const TakeViewer: React.FC<{ id: string | null }> = ({ id }) => {
 
   return (
     <Shell>
-      {view.kind === 'loading' && <div className="flex-1 flex items-center justify-center text-gray-400 text-xs font-mono animate-pulse">Loading take...</div>}
+      {view.kind === 'loading' && <div className="flex-1 flex items-center justify-center text-muted text-xs animate-pulse">Loading take...</div>}
       {view.kind === 'expired' && <Message title="This link has expired" body="Links to a saved take work for 24 hours. Record a new one and save it again." />}
       {view.kind === 'not-found' && <Message title="We can't find that take" body="The link may be mistyped or cut off. Check that you copied all of it." />}
       {view.kind === 'error' && <Message title="Could not load this take" body="Something went wrong loading it. Check your connection and try again." retry />}

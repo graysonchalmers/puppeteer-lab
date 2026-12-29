@@ -316,46 +316,46 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
   useHandRenderLoop(canvasRef, videoRef, isCameraReady, isCameraReady, drawFrame);
 
   return (
-    <div className="relative w-full h-full bg-[#090A0C] flex flex-col md:flex-row text-white select-none">
+    <div className="relative w-full h-full bg-canvas flex flex-col md:flex-row text-ink select-none">
       {/* Navigation Header */}
-      <div className="absolute top-0 left-0 z-50 p-4 w-full flex justify-between items-center bg-gradient-to-b from-[#090A0C]/90 to-transparent pointer-events-none">
+      <div className="absolute top-0 left-0 z-50 p-4 w-full md:w-[calc(100%-20rem)] flex justify-between items-center pointer-events-none">
         <div className="flex items-center gap-3 pointer-events-auto">
           <button
-            onClick={onBack}
-            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-lg border border-white/15 transition-all text-xs font-mono text-white cursor-pointer"
+            onClick={onBack} title="All demos" data-testid="back"
+            className="flex items-center gap-2 bg-raised hover:bg-hover px-3.5 py-1.5 rounded-lg border border-line transition-colors text-xs text-ink cursor-pointer"
           >
-            <ArrowLeft size={14} /> Hub
+            <ArrowLeft size={16} /> Demos
           </button>
-          <span className="text-xs font-mono tracking-wider text-gray-300 border-l border-white/15 pl-3">
-            Air Canvas &amp; Hand Tracking
+          <span className="text-xs text-muted border-l border-line pl-3">
+            Air Canvas
           </span>
         </div>
-        <div className="text-gray-400 font-mono text-xs flex items-center gap-2 pointer-events-auto bg-[#111317]/80 backdrop-blur-md border border-white/10 px-3 py-1 rounded-lg">
-          <span className="w-2 h-2 rounded-full bg-[#EE3B2B] animate-pulse" />
-          <span>Camera Active</span>
+        <div className="text-muted text-xs flex items-center gap-2 pointer-events-auto bg-raised border border-line px-3 py-1 rounded-lg">
+          <span className="w-2 h-2 rounded-full bg-bad animate-pulse" />
+          <span>{isCameraReady ? 'Camera on' : 'Camera starting'}</span>
         </div>
       </div>
 
       {/* Main Viewport */}
-      <div className="relative flex-1 h-full bg-[#090A0C] flex items-center justify-center overflow-hidden">
+      <div className="relative flex-1 h-full bg-canvas flex items-center justify-center overflow-hidden">
         {!isCameraReady && (
-          <div className="text-white/70 animate-pulse flex flex-col items-center">
-            <Camera size={40} className="mb-3 text-[#EE3B2B]" />
-            <p className="font-mono text-xs tracking-wider">Starting Camera Tracking...</p>
+          <div className="text-ink animate-pulse flex flex-col items-center">
+            <Camera size={40} className="mb-3 text-muted" />
+            <p className="text-xs">Starting Camera Tracking...</p>
           </div>
         )}
-        {error && <p className="text-[#EE3B2B] font-mono text-xs">{error}</p>}
+        {error && <p className="text-bad text-xs">{error}</p>}
 
         <video ref={videoRef} className="absolute opacity-0 pointer-events-none w-px h-px" autoPlay playsInline muted />
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full object-contain z-0" />
       </div>
 
       {/* Sidebar Panel - Monochromatic NASA Technical Layout */}
-      <div className="w-full md:w-80 bg-[#0E1013] border-l border-white/10 flex flex-col overflow-hidden z-20 shadow-2xl font-mono">
+      <div className="w-full md:w-80 bg-surface border-l border-line flex flex-col overflow-hidden z-20">
         <div className="p-5 overflow-y-auto flex-1 space-y-4">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3">
-            <h2 className="text-white font-bold text-xs tracking-wider flex items-center gap-2 font-mono">
-              <PenTool size={15} className="text-white" /> AIR CANVAS SETTINGS
+          <div className="flex items-center justify-between border-b border-line pb-3">
+            <h2 className="text-ink font-semibold text-xs flex items-center gap-2">
+              <PenTool size={15} className="text-ink" /> Settings
             </h2>
           </div>
 
@@ -363,12 +363,12 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
           <SmoothingControl value={smoothingAmount} onChange={setSmoothingAmount} />
 
           {/* Line Reliability Controls */}
-          <div className="bg-[#15171C] p-3.5 rounded border border-white/10">
+          <div className="bg-raised p-3.5 rounded border border-line">
             <div className="flex justify-between items-center mb-2.5">
-              <h3 className="text-[10px] uppercase tracking-wider text-white font-bold flex items-center gap-1.5">
-                <PenTool size={12} /> Line Reliability
+              <h3 className="text-[11px] text-ink font-semibold flex items-center gap-1.5">
+                <PenTool size={12} /> Line reliability
               </h3>
-              <span className="text-[11px] font-bold text-[#EE3B2B]">
+              <span className="text-xs font-semibold text-accent">
                 {(lineReliabilityAmount * 100).toFixed(0)}%
               </span>
             </div>
@@ -376,18 +376,19 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
             {/* Quick Presets */}
             <div className="grid grid-cols-4 gap-1 mb-3">
               {[
-                { label: 'RAW', val: 0.0 },
-                { label: 'BAL', val: 0.6 },
-                { label: 'SMTH', val: 0.8 },
-                { label: 'MAX', val: 1.0 }
+                { label: 'Raw', val: 0.0 },
+                { label: 'Even', val: 0.6 },
+                { label: 'Smooth', val: 0.8 },
+                { label: 'Max', val: 1.0 }
               ].map((p) => (
                 <button
                   key={p.label}
+                  title={`${p.label}: ${Math.round(p.val * 100)}%`}
                   onClick={() => setLineReliabilityAmount(p.val)}
-                  className={`py-1 text-[10px] rounded border transition-colors ${
+                  className={`py-1 text-[11px] rounded border transition-colors ${
                     Math.abs(lineReliabilityAmount - p.val) < 0.05
-                      ? 'bg-white text-black border-white font-bold'
-                      : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
+                      ? 'bg-wash text-accent border-accent font-semibold'
+                      : 'bg-raised border-line text-muted hover:text-ink hover:bg-hover'
                   }`}
                 >
                   {p.label}
@@ -396,9 +397,9 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
             </div>
 
             <div className="space-y-1">
-              <div className="flex justify-between text-[9px] text-gray-400">
-                <span>0% Raw Line</span>
-                <span>100% Backfill &amp; Heal</span>
+              <div className="flex justify-between text-[11px] text-muted">
+                <span>0% as drawn</span>
+                <span>100% filled in</span>
               </div>
               <input
                 type="range"
@@ -406,19 +407,21 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
                 max="1"
                 step="0.05"
                 value={lineReliabilityAmount}
+                title="Fills gaps when tracking drops out and smooths the line"
+                aria-label="Line reliability"
                 onChange={(e) => setLineReliabilityAmount(parseFloat(e.target.value))}
-                className="w-full h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B]"
+                className="w-full pl-range"
               />
-              <p className="text-[9px] text-gray-500 leading-snug pt-1">
+              <p className="text-[11px] text-subtle leading-snug pt-1">
                 Interpolates sparse points, bridges tracking dropouts, and lets the drawn line relax smooth after you release.
               </p>
             </div>
           </div>
 
           {/* Manual Controls */}
-          <div className="bg-[#15171C] p-3.5 rounded border border-white/10">
-            <h3 className="text-[10px] uppercase tracking-wider text-white font-bold mb-2.5 flex items-center gap-1.5">
-              <PenTool size={12} className="text-[#EE3B2B]" /> Manual Controls
+          <div className="bg-raised p-3.5 rounded border border-line">
+            <h3 className="text-[11px] text-ink font-semibold mb-2.5 flex items-center gap-1.5">
+              <PenTool size={12} className="text-muted" /> Drawing
             </h3>
             <div className="flex items-center gap-1.5">
               <button
@@ -427,7 +430,7 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
                     completedStrokesRef.current.pop();
                   }
                 }}
-                className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer border border-white/10 text-[11px]"
+                className="flex items-center gap-1 px-2 py-1 rounded-md bg-raised hover:bg-hover text-ink transition-colors cursor-pointer border border-line text-xs"
                 title="Undo last stroke"
               >
                 <RotateCcw size={11} /> Undo
@@ -441,7 +444,7 @@ const AirCanvas: React.FC<AirCanvasProps> = ({ onBack }) => {
                   drawStateRef.current.active = false;
                   drawStateRef.current.lastPt = null;
                 }}
-                className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-red-500/30 text-white transition-colors cursor-pointer border border-white/10 text-[11px]"
+                className="flex items-center gap-1 px-2 py-1 rounded-md bg-raised hover:bg-hover text-ink transition-colors cursor-pointer border border-line text-xs"
                 title="Clear canvas strokes and particles"
               >
                 <Trash2 size={11} /> Clear

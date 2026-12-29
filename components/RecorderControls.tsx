@@ -54,7 +54,7 @@ const PlaybackClock: React.FC<{ getTimeMs: () => number; durationMs: number; act
         const id = setInterval(() => setT(getTimeMs()), 100);
         return () => clearInterval(id);
     }, [active, getTimeMs]);
-    return <span className="tabular-nums">{fmt(t)} / {fmt(durationMs)}</span>;
+    return <span className="font-mono tabular-nums">{fmt(t)} / {fmt(durationMs)}</span>;
 };
 
 const RecorderControls: React.FC<RecorderControlsProps> = ({
@@ -87,22 +87,22 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
     const [showExportMenu, setShowExportMenu] = useState(false);
 
     return (
-        <div className="flex flex-col gap-3 bg-[#090A0C]/90 backdrop-blur-md border border-white/15 p-4 rounded-xl shadow-2xl min-w-[280px]">
+        <div className="flex flex-col gap-3 bg-canvas border border-line p-4 rounded-xl min-w-[280px]">
             {/* Header Stats */}
-            <div className="flex justify-between items-center text-[11px] font-mono text-gray-400 border-b border-white/10 pb-2">
-                <span className="flex items-center gap-1.5 font-bold tracking-wider text-white">
-                    SYS.RECORDER
+            <div className="flex justify-between items-center text-xs text-muted border-b border-line pb-2">
+                <span className="flex items-center gap-1.5 font-semibold text-ink">
+                    Recorder
                     {hasAudio && (
-                        <span className="text-[9px] text-white bg-white/10 border border-white/20 px-1 py-0.5 rounded">
-                            AUDIO ACTIVE
+                        <span className="text-[11px] text-ink bg-raised border border-strong px-1 py-0.5 rounded">
+                            With sound
                         </span>
                     )}
                 </span>
                 <div className="flex gap-2.5">
-                    <span>FRAMES: <span className="text-white font-bold">{frameCount}</span></span>
+                    <span>Frames <span className="text-ink font-semibold">{frameCount}</span></span>
                     <span>
-                        <span className={isRecording ? "text-[#EE3B2B] font-bold animate-pulse" : isPlaying ? "text-white font-bold" : "text-gray-500"}>
-                            {isRecording ? "● REC" : isPlaying ? "▶ PLAY" : "IDLE"}
+                        <span className={isRecording ? "text-bad font-semibold" : isPlaying ? "text-ink font-semibold" : "text-subtle"}>
+                            {isRecording ? "Recording" : isPlaying ? "Playing" : "Ready"}
                         </span>
                     </span>
                 </div>
@@ -116,15 +116,15 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
                     <button
                         onClick={onRecord}
                         disabled={isPlaying || busy || recordDisabled}
-                        className="w-11 h-11 rounded-full bg-white/5 hover:bg-[#EE3B2B]/20 border border-white/20 hover:border-[#EE3B2B] flex items-center justify-center group transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                        className="w-11 h-11 rounded-full bg-raised hover:bg-hover border border-strong hover:border-strong flex items-center justify-center group transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                         title={withAudio ? "Start Recording (With Audio)" : "Start Recording (Motion Only)"}
                     >
-                        <Circle fill="#EE3B2B" className="text-[#EE3B2B] group-hover:scale-105 transition-transform" size={16} />
+                        <Circle fill="var(--bad)" className="text-bad transition-transform" size={16} />
                     </button>
                 ) : (
                     <button 
                         onClick={onStop}
-                        className="w-11 h-11 rounded-full bg-[#EE3B2B] hover:bg-[#EE3B2B]/90 text-white flex items-center justify-center animate-pulse shadow-[0_0_12px_rgba(238,59,43,0.6)]"
+                        className="w-11 h-11 rounded-full bg-bad text-accentink flex items-center justify-center"
                         title="Stop Recording"
                     >
                         <Square fill="currentColor" size={16} />
@@ -136,10 +136,10 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
                     data-testid="play-toggle"
                     onClick={onPlayToggle}
                     disabled={!hasData || isRecording || busy}
-                    className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed ${
+                    className={`w-11 h-11 rounded-full border flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
                         isPlaying && !isPaused
-                        ? 'bg-white text-black border-white shadow-[0_0_12px_rgba(255,255,255,0.4)]'
-                        : 'bg-white/5 border-white/20 text-white hover:bg-white/15'
+                        ? 'bg-wash text-accent border-accent'
+                        : 'bg-raised border-strong text-ink hover:bg-hover'
                     }`}
                     title={isPaused ? "Resume" : isPlaying ? "Pause" : "Play Replay"}
                 >
@@ -151,7 +151,7 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
                     <button
                         onClick={onStopPlayback}
                         disabled={busy}
-                        className="w-11 h-11 rounded-full bg-white/5 hover:bg-white/15 border border-white/20 text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                        className="w-11 h-11 rounded-full bg-raised hover:bg-hover border border-strong text-ink flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                         title="Stop playback, back to live"
                     >
                         <Square fill="currentColor" size={14} />
@@ -161,7 +161,7 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
             )}
 
             {/* Scrubber */}
-            <div className="flex items-center gap-2 text-[10px] font-mono text-gray-400">
+            <div className="flex items-center gap-2 text-[11px] text-muted">
                 <input
                     type="range"
                     min={0}
@@ -173,7 +173,7 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
                     onChange={(e) => onScrub(parseFloat(e.target.value))}
                     onPointerUp={onScrubEnd}
                     onPointerCancel={onScrubEnd}
-                    className="flex-1 h-1.5 bg-[#22242B] rounded-lg appearance-none cursor-pointer accent-[#EE3B2B] disabled:opacity-30 pl-range"
+                    className="flex-1 disabled:opacity-30 pl-range"
                     title="Scrub"
                 />
                 <PlaybackClock getTimeMs={getPlaybackTimeMs} durationMs={durationMs} active={isPlaying} />
@@ -182,20 +182,20 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
             {/* File Operations */}
             <div className="relative flex gap-2 mt-1">
                 {/* Export Dropdown Group */}
-                <div className="flex-1 flex rounded-lg overflow-hidden border border-white/10 bg-white/5">
+                <div className="flex-1 flex rounded-lg overflow-hidden border border-line bg-raised">
                     <button
                         onClick={() => (primaryExport ? primaryExport.onSelect() : onExport('full'))}
                         disabled={!hasData || busy}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 hover:bg-white/10 text-[11px] font-mono text-gray-200 transition-colors disabled:opacity-30 min-h-[44px] md:min-h-0"
-                        title="Export Full Session Bundle (.json)"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 hover:bg-hover text-xs text-ink transition-colors disabled:opacity-30 min-h-[44px] md:min-h-0"
+                        title={primaryExport ? `Save the take: ${primaryExport.label}` : 'Save the whole take (.json)'}
                     >
                         <Download size={13} /> {primaryExport?.label ?? 'Export'}
                     </button>
                     <button
                         onClick={() => setShowExportMenu(!showExportMenu)}
                         disabled={!hasData || busy}
-                        className="px-2 border-l border-white/10 hover:bg-white/10 text-gray-300 disabled:opacity-30 min-w-[44px] md:min-w-0"
-                        title="Export Formats"
+                        className="px-2 border-l border-line hover:bg-hover text-muted disabled:opacity-30 min-w-[44px] md:min-w-0"
+                        title="More export formats"
                     >
                         <ChevronDown size={13} />
                     </button>
@@ -203,9 +203,10 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
 
                 {/* Import Button */}
                 <button
+                    title="Open a take you saved as JSON"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={busy}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-gray-200 border border-white/10 transition-colors disabled:opacity-30 min-h-[44px] md:min-h-0"
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-raised hover:bg-hover text-xs text-ink border border-line transition-colors disabled:opacity-30 min-h-[44px] md:min-h-0"
                 >
                     <Upload size={13} /> Load JSON
                 </button>
@@ -222,52 +223,56 @@ const RecorderControls: React.FC<RecorderControlsProps> = ({
 
                 {/* Export Options Popover */}
                 {showExportMenu && (
-                    <div className="absolute bottom-full mb-2 left-0 right-0 bg-[#111317] border border-white/20 rounded-lg p-1.5 shadow-2xl z-50 flex flex-col gap-1 text-[11px] font-mono">
-                        <div className="px-2 py-1 text-[10px] text-gray-400 font-bold uppercase tracking-wider border-b border-white/10">
-                            Select Export Format
+                    <div className="absolute bottom-full mb-2 left-0 right-0 bg-raised border border-strong rounded-lg p-1.5 z-50 shadow-pop flex flex-col gap-1 text-xs">
+                        <div className="px-2 py-1 text-[11px] text-muted font-semibold border-b border-line">
+                            Export as
                         </div>
                         {extraExports?.map((x) => (
                             <button
                                 key={x.id}
+                                title={`${x.label}: ${x.hint}`}
                                 onClick={() => { x.onSelect(); setShowExportMenu(false); }}
-                                className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/10 text-left text-gray-200 min-h-[44px] md:min-h-0"
+                                className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left text-ink min-h-[44px] md:min-h-0"
                             >
-                                <Film size={13} className="text-[#EE3B2B]" />
+                                <Film size={13} className="text-muted" />
                                 <div>
-                                    <div className="font-semibold text-white">{x.label}</div>
-                                    <div className="text-[9px] text-gray-400">{x.hint}</div>
+                                    <div className="font-semibold text-ink">{x.label}</div>
+                                    <div className="text-[11px] text-muted">{x.hint}</div>
                                 </div>
                             </button>
                         ))}
                         <button
+                            title="Frames and sound in one file"
                             onClick={() => { onExport('full'); setShowExportMenu(false); }}
-                            className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/10 text-left text-gray-200 min-h-[44px] md:min-h-0"
+                            className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left text-ink min-h-[44px] md:min-h-0"
                         >
-                            <FileJson size={13} className="text-white" />
+                            <FileJson size={13} className="text-ink" />
                             <div>
-                                <div className="font-semibold text-white">Full Session (.json)</div>
-                                <div className="text-[9px] text-gray-400">Frames + Audio Bundle</div>
+                                <div className="font-semibold text-ink">Full Session (.json)</div>
+                                <div className="text-[11px] text-muted">Frames + Audio Bundle</div>
                             </div>
                         </button>
                         <button
+                            title="3D points only, for Blender or Maya"
                             onClick={() => { onExport('kinematics'); setShowExportMenu(false); }}
-                            className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/10 text-left text-gray-200 min-h-[44px] md:min-h-0"
+                            className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left text-ink min-h-[44px] md:min-h-0"
                         >
-                            <Activity size={13} className="text-gray-300" />
+                            <Activity size={13} className="text-muted" />
                             <div>
-                                <div className="font-semibold text-white">Animation Trackers (.json)</div>
-                                <div className="text-[9px] text-gray-400">Pure 3D coordinates (Blender/Maya)</div>
+                                <div className="font-semibold text-ink">Animation Trackers (.json)</div>
+                                <div className="text-[11px] text-muted">Pure 3D coordinates (Blender/Maya)</div>
                             </div>
                         </button>
                         {hasAudio && (
                             <button
+                                title="Just the microphone track"
                                 onClick={() => { onExport('audio'); setShowExportMenu(false); }}
-                                className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/10 text-left text-gray-200 border-t border-white/10 mt-0.5 pt-1.5 min-h-[44px] md:min-h-0"
+                                className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-hover text-left text-ink border-t border-line mt-0.5 pt-1.5 min-h-[44px] md:min-h-0"
                             >
-                                <Music size={13} className="text-white" />
+                                <Music size={13} className="text-ink" />
                                 <div>
-                                    <div className="font-semibold text-white">Audio Track</div>
-                                    <div className="text-[9px] text-gray-400">Clean microphone track</div>
+                                    <div className="font-semibold text-ink">Audio Track</div>
+                                    <div className="text-[11px] text-muted">Clean microphone track</div>
                                 </div>
                             </button>
                         )}
